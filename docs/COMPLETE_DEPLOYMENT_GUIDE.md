@@ -13,7 +13,7 @@ This guide will take you from a fresh machine to a fully deployed, working CodeS
 3. [Local Development Setup](#3-local-development-setup)
 4. [AWS Services Configuration](#4-aws-services-configuration)
 5. [Backend Infrastructure Deployment](#5-backend-infrastructure-deployment)
-6. [Frontend Deployment](#6-frontend-deployment)
+6. [Frontend Deployment (AWS Amplify)](#6-frontend-deployment-aws-amplify)
 7. [Chrome Extension Setup](#7-chrome-extension-setup)
 8. [Testing & Validation](#8-testing--validation)
 9. [Post-Deployment Configuration](#9-post-deployment-configuration)
@@ -485,106 +485,78 @@ Warnings: 4
 
 ---
 
-## 6. Frontend Deployment
+## 6. Frontend Deployment (AWS Amplify)
 
-### 6.1 Install Frontend Dependencies
+The CodeSaathi frontend is a React Single Page Application (SPA) built with Vite. The easiest way to deploy it is via the AWS Amplify Console. 
+
+### 6.1 Configure Frontend Environment
+
+Create or update your `frontend/.env` file with your specific API Gateway and Cognito values.
 
 ```bash
 cd frontend
-npm install
-```
 
-### 6.2 Configure Frontend Environment
-
-**Automatic (Recommended):**
-```bash
-# Auto-create frontend/.env from CloudFormation outputs
-python script/update_frontend_env.py --stack-name codesaathi-platform --region ap-south-1
-```
-
-**Manual (if needed):**
-Create `frontend/.env`:
-```bash
+# Example .env configuration
 VITE_API_GATEWAY_URL=https://your-api-gateway-url.execute-api.ap-south-1.amazonaws.com/dev
 VITE_COGNITO_USER_POOL_ID=ap-south-1_xxxxxxxxx
 VITE_COGNITO_CLIENT_ID=xxxxxxxxxxxxxxxxxxxxxxxxxx
 VITE_AWS_REGION=ap-south-1
+VITE_SUPPORTED_LANGUAGES=hi,ta,te,bn,mr,gu,en
+VITE_DEFAULT_LANGUAGE=hi
+VITE_CACHE_ENABLED=true
+VITE_CACHE_TTL=3600
+VITE_THEME=light
 ```
 
-### 6.3 Build Frontend
+### 6.2 Build the Frontend
 
 ```bash
+# Install dependencies
+npm ci
+
+# Build the project
 npm run build
 ```
 
-**Expected output:**
-```
-✓ built in 15s
-dist/index.html                   1.2 kB
-dist/assets/index-abc123.js      150.3 kB
-```
+This will generate a `dist/` directory containing all your optimized static assets.
 
-### 6.4 Test Frontend Locally
+### 6.3 Create a Deployment Zip File
 
-```bash
-npm run preview
-```
+AWS Amplify requires the *contents* of the `dist/` folder to be zipped, not the `dist/` folder itself. Furthermore, the zip file must use Linux-style forward slashes for paths.
 
-Open http://localhost:4173 and verify the app loads.
+**Important (Windows Users):**
+Do not use `Compress-Archive` in PowerShell as it uses backslashes, which will cause a blank screen on Amplify. Instead, use the `tar` command from within the `dist` directory:
 
-### 6.5 Deploy to AWS Amplify (Optional)
-
-**Note:** Amplify deployment is optional. You can test the frontend locally or deploy to other hosting services.
-
-**Option A: Using Amplify Console**
-
-1. Go to AWS Amplify Console: https://console.aws.amazon.com/amplify/
-2. Click "New app" → "Host web app"
-3. Select "Deploy without Git provider"
-4. App name: `codesaathi-frontend`
-5. Environment name: `dev`
-6. Drag and drop the `dist` folder
-7. Click "Save and deploy"
-8. Wait for deployment (2-3 minutes)
-9. Copy the Amplify URL
-
-**Option B: Using AWS CLI**
-
-```bash
-# Create Amplify app
-aws amplify create-app --name codesaathi-frontend --region ap-south-1
-
-# Get app ID from output
-APP_ID=<app-id-from-output>
-
-# Create deployment
-cd dist
-zip -r ../frontend-build.zip .
-cd ..
-
-aws amplify create-deployment \
-  --app-id $APP_ID \
-  --branch-name main \
-  --region ap-south-1
-
-# Upload the zip file (use the uploadUrl from previous command)
+```powershell
+# From the frontend/ directory
+tar -a -c -f deploy_fixed.zip -C dist *
 ```
 
-**Option C: Alternative Hosting**
+This will securely create `deploy_fixed.zip` with the correct forward-slash structure.
 
-You can also deploy to:
-- Vercel: `vercel deploy`
-- Netlify: `netlify deploy`
-- S3 + CloudFront (manual setup)
+### 6.4 Deploy to AWS Amplify
 
-### 6.6 Configure Custom Domain (Optional)
+1. Go to the [AWS Amplify Console](https://console.aws.amazon.com/amplify/home) in your `ap-south-1` region.
+2. Click **Create new app**.
+3. Select **Deploy without Git provider** (Manual Deploy) and click **Next**.
+4. Set the **App name** to `codesaathi-frontend` and **Environment name** to `prod`.
+5. Under **Method**, choose **Drag and drop**.
+6. Upload the `deploy_fixed.zip` file you created in Step 6.3 (or drag and drop the actual `dist/` folder if using Chrome/Edge).
+7. Click **Save and deploy**.
 
-1. In Amplify Console, go to "Domain management"
-2. Add your custom domain
-3. Follow DNS configuration steps
-4. Wait for SSL certificate provisioning (15-30 minutes)
+### 6.5 Configure Single Page App (SPA) Rewrites
 
-**Note:** Custom domain setup is optional and not required for testing.
+Because Vite and React Router manage routing client-side, you must tell AWS Amplify to route all non-asset HTTP requests to `index.html`. 
+
+1. Once the app is deployed, in the left navigation pane select **Hosting** → **Rewrites and redirects**.
+2. Click **Edit**.
+3. Click **Add rule** with the following exact settings:
+   - **Source address:** `</^[^.]+$|\.(?!(css|gif|ico|jpg|js|png|txt|svg|woff|woff2|ttf|map|json|webp)$)([^.]+$)/>`
+   - **Target address:** `/index.html`
+   - **Type:** `200 (Rewrite)`
+4. Click **Save**.
+
+Wait 30 seconds and perform a hard refresh on your new Amplify URL. The application should now load immediately without any 404 asset errors or blank screens.
 
 ---
 
