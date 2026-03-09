@@ -1,0 +1,1480 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: CodeSaathi Platform - Multilingual Code Learning Assistant
+
+Globals:
+  Function:
+    Runtime: python3.14
+    Timeout: 30
+    MemorySize: 512
+    Environment:
+      Variables:
+        POWERTOOLS_SERVICE_NAME: codesaathi
+        LOG_LEVEL: INFO
+        USERS_TABLE: !Ref UsersTable
+        CONTEXT_TABLE: !Ref ContextTable
+        QUERIES_TABLE: !Ref QueriesTable
+        CODE_SAMPLES_BUCKET: !Ref CodeSamplesBucket
+        TRANSLATIONS_BUCKET: !Ref TranslationsBucket
+        CACHE_ENDPOINT: !GetAtt CacheCluster.RedisEndpoint.Address
+        CACHE_PORT: 6379
+        CACHE_TLS_ENABLED: false
+        BEDROCK_GUARDRAIL_ID: !GetAtt BedrockGuardrail.GuardrailId
+        BEDROCK_GUARDRAIL_VERSION: !GetAtt BedrockGuardrailVersion.Version
+
+Parameters:
+  Environment:
+    Type: String
+    Default: dev
+    AllowedValues:
+      - dev
+      - staging
+      - prod
+    Description: Environment name
+
+Resources:
+  # DynamoDB Tables
+  UsersTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub codesaathi-users-${Environment}
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: user_id
+          AttributeType: S
+        - AttributeName: email
+          AttributeType: S
+      KeySchema:
+        - AttributeName: user_id
+          KeyType: HASH
+      GlobalSecondaryIndexes:
+        - IndexName: email-index
+          KeySchema:
+            - AttributeName: email
+              KeyType: HASH
+          Projection:
+            ProjectionType: ALL
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+      SSESpecification:
+        SSEEnabled: true
+      Tags:
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: Application
+          Value: CodeSaathi
+
+  ContextTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub codesaathi-context-${Environment}
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: user_id
+          AttributeType: S
+        - AttributeName: context_type
+          AttributeType: S
+      KeySchema:
+        - AttributeName: user_id
+          KeyType: HASH
+        - AttributeName: context_type
+          KeyType: RANGE
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+      SSESpecification:
+        SSEEnabled: true
+      Tags:
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: Application
+          Value: CodeSaathi
+
+  QueriesTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub codesaathi-queries-${Environment}
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: query_id
+          AttributeType: S
+        - AttributeName: user_id
+          AttributeType: S
+        - AttributeName: timestamp
+          AttributeType: S
+      KeySchema:
+        - AttributeName: query_id
+          KeyType: HASH
+      GlobalSecondaryIndexes:
+        - IndexName: user_id-timestamp-index
+          KeySchema:
+            - AttributeName: user_id
+              KeyType: HASH
+            - AttributeName: timestamp
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+      SSESpecification:
+        SSEEnabled: true
+      Tags:
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: Application
+          Value: CodeSaathi
+
+  # S3 Buckets
+  CodeSamplesBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub codesaathi-code-samples-${Environment}-${AWS::AccountId}
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      VersioningConfiguration:
+        Status: Enabled
+      LifecycleConfiguration:
+        Rules:
+          - Id: DeleteOldVersions
+            Status: Enabled
+            NoncurrentVersionExpirationInDays: 30
+      Tags:
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: Application
+          Value: CodeSaathi
+
+  TranslationsBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub codesaathi-translations-${Environment}-${AWS::AccountId}
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      LifecycleConfiguration:
+        Rules:
+          - Id: DeleteUnusedTranslations
+            Status: Enabled
+            ExpirationInDays: 30
+            Prefix: docs/
+      Tags:
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: Application
+          Value: CodeSaathi
+
+  # SQS Queue for Async Learning Path Generation
+  LearningPathQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Sub codesaathi-learning-path-queue-${Environment}
+      VisibilityTimeout: 120  # 2 minutes (longer than Lambda timeout)
+      MessageRetentionPeriod: 3600  # 1 hour
+      ReceiveMessageWaitTimeSeconds: 20  # Long polling
+      Tags:
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: Application
+          Value: CodeSaathi
+
+  LearningPathDLQ:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Sub codesaathi-learning-path-dlq-${Environment}
+      MessageRetentionPeriod: 1209600  # 14 days
+      Tags:
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: Application
+          Value: CodeSaathi
+
+  # ElastiCache Redis Cluster
+  CacheSubnetGroup:
+    Type: AWS::ElastiCache::SubnetGroup
+    Properties:
+      Description: Subnet group for CodeSaathi Redis cluster
+      SubnetIds:
+        - !Ref PrivateSubnet1
+        - !Ref PrivateSubnet2
+
+  CacheSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Security group for CodeSaathi Redis cluster
+      VpcId: !Ref VPC
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 6379
+          ToPort: 6379
+          SourceSecurityGroupId: !Ref LambdaSecurityGroup
+      Tags:
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: Application
+          Value: CodeSaathi
+
+  CacheCluster:
+    Type: AWS::ElastiCache::CacheCluster
+    Properties:
+      CacheNodeType: cache.t3.micro
+      Engine: redis
+      NumCacheNodes: 1
+      CacheSubnetGroupName: !Ref CacheSubnetGroup
+      VpcSecurityGroupIds:
+        - !Ref CacheSecurityGroup
+      EngineVersion: 7.0
+      Port: 6379
+      PreferredMaintenanceWindow: sun:05:00-sun:06:00
+      SnapshotRetentionLimit: 5
+      SnapshotWindow: 03:00-04:00
+      # Note: For dev environment, encryption is disabled to use cache.t3.micro
+      # For production, consider using AWS::ElastiCache::ReplicationGroup with encryption
+      Tags:
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: Application
+          Value: CodeSaathi
+
+  # Cognito User Pool
+  UserPool:
+    Type: AWS::Cognito::UserPool
+    Properties:
+      UserPoolName: !Sub codesaathi-users-${Environment}
+      AutoVerifiedAttributes:
+        - email
+      UsernameAttributes:
+        - email
+      Schema:
+        - Name: email
+          Required: true
+          Mutable: false
+        - Name: name
+          Required: true
+          Mutable: true
+        - Name: preferred_language
+          AttributeDataType: String
+          Mutable: true
+      Policies:
+        PasswordPolicy:
+          MinimumLength: 8
+          RequireUppercase: true
+          RequireLowercase: true
+          RequireNumbers: true
+          RequireSymbols: true
+      MfaConfiguration: OPTIONAL
+      EnabledMfas:
+        - SOFTWARE_TOKEN_MFA
+      AccountRecoverySetting:
+        RecoveryMechanisms:
+          - Name: verified_email
+            Priority: 1
+      UserPoolTags:
+        Environment: !Ref Environment
+        Application: CodeSaathi
+
+  UserPoolClient:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      ClientName: !Sub codesaathi-web-client-${Environment}
+      UserPoolId: !Ref UserPool
+      GenerateSecret: false
+      ExplicitAuthFlows:
+        - ALLOW_USER_PASSWORD_AUTH
+        - ALLOW_REFRESH_TOKEN_AUTH
+        - ALLOW_USER_SRP_AUTH
+      PreventUserExistenceErrors: ENABLED
+      RefreshTokenValidity: 30
+      AccessTokenValidity: 60
+      IdTokenValidity: 60
+      TokenValidityUnits:
+        RefreshToken: days
+        AccessToken: minutes
+        IdToken: minutes
+
+  UserPoolDomain:
+    Type: AWS::Cognito::UserPoolDomain
+    Properties:
+      Domain: !Sub codesaathi-${Environment}-${AWS::AccountId}
+      UserPoolId: !Ref UserPool
+
+  # Google OAuth Identity Provider
+  GoogleIdentityProvider:
+    Type: AWS::Cognito::UserPoolIdentityProvider
+    Properties:
+      UserPoolId: !Ref UserPool
+      ProviderName: Google
+      ProviderType: Google
+      ProviderDetails:
+        client_id: REPLACE_WITH_GOOGLE_CLIENT_ID
+        client_secret: REPLACE_WITH_GOOGLE_CLIENT_SECRET
+        authorize_scopes: profile email openid
+      AttributeMapping:
+        email: email
+        name: name
+
+  # VPC for Lambda and ElastiCache
+  VPC:
+    Type: AWS::EC2::VPC
+    Properties:
+      CidrBlock: 10.0.0.0/16
+      EnableDnsHostnames: true
+      EnableDnsSupport: true
+      Tags:
+        - Key: Name
+          Value: !Sub codesaathi-vpc-${Environment}
+        - Key: Environment
+          Value: !Ref Environment
+
+  PrivateSubnet1:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref VPC
+      CidrBlock: 10.0.1.0/24
+      AvailabilityZone: !Select [0, !GetAZs '']
+      Tags:
+        - Key: Name
+          Value: !Sub codesaathi-private-subnet-1-${Environment}
+
+  PrivateSubnet2:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref VPC
+      CidrBlock: 10.0.2.0/24
+      AvailabilityZone: !Select [1, !GetAZs '']
+      Tags:
+        - Key: Name
+          Value: !Sub codesaathi-private-subnet-2-${Environment}
+
+  LambdaSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Security group for Lambda functions
+      VpcId: !Ref VPC
+      SecurityGroupEgress:
+        - IpProtocol: -1
+          CidrIp: 0.0.0.0/0
+      Tags:
+        - Key: Environment
+          Value: !Ref Environment
+
+  # VPC Endpoints for AWS Services
+  # These allow Lambda functions in VPC to access AWS services without NAT Gateway
+  
+  # S3 Gateway Endpoint (no additional cost)
+  S3VpcEndpoint:
+    Type: AWS::EC2::VPCEndpoint
+    Properties:
+      VpcId: !Ref VPC
+      ServiceName: !Sub com.amazonaws.${AWS::Region}.s3
+      VpcEndpointType: Gateway
+      RouteTableIds:
+        - !Ref PrivateRouteTable1
+        - !Ref PrivateRouteTable2
+
+  # DynamoDB Gateway Endpoint (no additional cost)
+  DynamoDBVpcEndpoint:
+    Type: AWS::EC2::VPCEndpoint
+    Properties:
+      VpcId: !Ref VPC
+      ServiceName: !Sub com.amazonaws.${AWS::Region}.dynamodb
+      VpcEndpointType: Gateway
+      RouteTableIds:
+        - !Ref PrivateRouteTable1
+        - !Ref PrivateRouteTable2
+
+  # Bedrock Runtime Interface Endpoint
+  BedrockRuntimeVpcEndpoint:
+    Type: AWS::EC2::VPCEndpoint
+    Properties:
+      VpcId: !Ref VPC
+      ServiceName: !Sub com.amazonaws.${AWS::Region}.bedrock-runtime
+      VpcEndpointType: Interface
+      PrivateDnsEnabled: true
+      SubnetIds:
+        - !Ref PrivateSubnet1
+        - !Ref PrivateSubnet2
+      SecurityGroupIds:
+        - !Ref VpcEndpointSecurityGroup
+
+  # Translate Interface Endpoint
+  TranslateVpcEndpoint:
+    Type: AWS::EC2::VPCEndpoint
+    Properties:
+      VpcId: !Ref VPC
+      ServiceName: !Sub com.amazonaws.${AWS::Region}.translate
+      VpcEndpointType: Interface
+      PrivateDnsEnabled: true
+      SubnetIds:
+        - !Ref PrivateSubnet1
+        - !Ref PrivateSubnet2
+      SecurityGroupIds:
+        - !Ref VpcEndpointSecurityGroup
+
+  # CloudWatch Logs Interface Endpoint
+  CloudWatchLogsVpcEndpoint:
+    Type: AWS::EC2::VPCEndpoint
+    Properties:
+      VpcId: !Ref VPC
+      ServiceName: !Sub com.amazonaws.${AWS::Region}.logs
+      VpcEndpointType: Interface
+      PrivateDnsEnabled: true
+      SubnetIds:
+        - !Ref PrivateSubnet1
+        - !Ref PrivateSubnet2
+      SecurityGroupIds:
+        - !Ref VpcEndpointSecurityGroup
+
+  # Security Group for VPC Endpoints
+  VpcEndpointSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Security group for VPC endpoints
+      VpcId: !Ref VPC
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 443
+          ToPort: 443
+          SourceSecurityGroupId: !Ref LambdaSecurityGroup
+      Tags:
+        - Key: Environment
+          Value: !Ref Environment
+
+  # Route Tables for Private Subnets
+  PrivateRouteTable1:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref VPC
+      Tags:
+        - Key: Name
+          Value: !Sub codesaathi-private-rt-1-${Environment}
+
+  PrivateRouteTable2:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref VPC
+      Tags:
+        - Key: Name
+          Value: !Sub codesaathi-private-rt-2-${Environment}
+
+  PrivateSubnet1RouteTableAssociation:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId: !Ref PrivateSubnet1
+      RouteTableId: !Ref PrivateRouteTable1
+
+  PrivateSubnet2RouteTableAssociation:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId: !Ref PrivateSubnet2
+      RouteTableId: !Ref PrivateRouteTable2
+
+  # IAM Roles
+  LambdaExecutionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub codesaathi-lambda-role-${Environment}
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AWSLambdaVPCAccessExecutionRole
+        - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+        - arn:aws:iam::aws:policy/AWSXRayDaemonWriteAccess
+      Policies:
+        - PolicyName: BedrockAccess
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - bedrock:InvokeModel
+                  - bedrock:InvokeModelWithResponseStream
+                Resource: '*'
+              - Effect: Allow
+                Action:
+                  - aws-marketplace:ViewSubscriptions
+                  - aws-marketplace:Subscribe
+                Resource: '*'
+        - PolicyName: TranslateAccess
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - translate:TranslateText
+                  - translate:TranslateDocument
+                Resource: '*'
+        - PolicyName: DynamoDBAccess
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - dynamodb:GetItem
+                  - dynamodb:PutItem
+                  - dynamodb:UpdateItem
+                  - dynamodb:DeleteItem
+                  - dynamodb:Query
+                  - dynamodb:Scan
+                  - dynamodb:BatchGetItem
+                  - dynamodb:BatchWriteItem
+                Resource:
+                  - !GetAtt UsersTable.Arn
+                  - !GetAtt ContextTable.Arn
+                  - !GetAtt QueriesTable.Arn
+                  - !Sub '${UsersTable.Arn}/index/*'
+                  - !Sub '${QueriesTable.Arn}/index/*'
+        - PolicyName: S3Access
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - s3:GetObject
+                  - s3:PutObject
+                  - s3:DeleteObject
+                  - s3:ListBucket
+                Resource:
+                  - !GetAtt CodeSamplesBucket.Arn
+                  - !Sub '${CodeSamplesBucket.Arn}/*'
+                  - !GetAtt TranslationsBucket.Arn
+                  - !Sub '${TranslationsBucket.Arn}/*'
+        - PolicyName: CloudWatchMetrics
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - cloudwatch:PutMetricData
+                Resource: '*'
+        - PolicyName: CognitoAccess
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - cognito-idp:AdminInitiateAuth
+                  - cognito-idp:AdminCreateUser
+                  - cognito-idp:AdminSetUserPassword
+                  - cognito-idp:AdminGetUser
+                  - cognito-idp:GetUser
+                Resource: !GetAtt UserPool.Arn
+        - PolicyName: SQSAccess
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - sqs:SendMessage
+                  - sqs:ReceiveMessage
+                  - sqs:DeleteMessage
+                  - sqs:GetQueueAttributes
+                Resource:
+                  - !GetAtt LearningPathQueue.Arn
+                  - !GetAtt LearningPathDLQ.Arn
+
+  # Lambda Functions
+  # Updated: 2026-03-08 - Fixed region configuration for VPC endpoints
+  CodeExplainerFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub codesaathi-code-explainer-${Environment}
+      CodeUri: ../lambda/
+      Handler: handler_code_explainer.lambda_handler
+      Role: !GetAtt LambdaExecutionRole.Arn
+      # VPC Config removed - Lambda needs direct access to AWS services (Bedrock, DynamoDB, S3)
+      # See docs/VPC_CONFIGURATION_GUIDE.md for re-adding VPC with proper NAT Gateway setup
+      # VpcConfig:
+      #   SecurityGroupIds:
+      #     - !Ref LambdaSecurityGroup
+      #   SubnetIds:
+      #     - !Ref PrivateSubnet1
+      #     - !Ref PrivateSubnet2
+      Environment:
+        Variables:
+          COGNITO_USER_POOL_ID: !Ref UserPool
+          COGNITO_CLIENT_ID: !Ref UserPoolClient
+      Tracing: Active
+      Tags:
+        Environment: !Ref Environment
+        Application: CodeSaathi
+
+  DebugAssistantFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub codesaathi-debug-assistant-${Environment}
+      CodeUri: ../lambda/
+      Handler: handler_debug_assistant.lambda_handler
+      Role: !GetAtt LambdaExecutionRole.Arn
+      # VPC Config removed - Lambda needs direct access to AWS services (Bedrock, DynamoDB, S3)
+      # See docs/VPC_CONFIGURATION_GUIDE.md for re-adding VPC with proper NAT Gateway setup
+      # VpcConfig:
+      #   SecurityGroupIds:
+      #     - !Ref LambdaSecurityGroup
+      #   SubnetIds:
+      #     - !Ref PrivateSubnet1
+      #     - !Ref PrivateSubnet2
+      Environment:
+        Variables:
+          COGNITO_USER_POOL_ID: !Ref UserPool
+          COGNITO_CLIENT_ID: !Ref UserPoolClient
+      Tracing: Active
+      Tags:
+        Environment: !Ref Environment
+        Application: CodeSaathi
+
+  HinglishQueryFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub codesaathi-hinglish-query-${Environment}
+      CodeUri: ../lambda/
+      Handler: handler_hinglish_query.lambda_handler
+      Role: !GetAtt LambdaExecutionRole.Arn
+      # VPC Config removed - Lambda needs direct access to AWS services (Bedrock, DynamoDB, S3, Translate)
+      # See docs/VPC_CONFIGURATION_GUIDE.md for re-adding VPC with proper NAT Gateway setup
+      # VpcConfig:
+      #   SecurityGroupIds:
+      #     - !Ref LambdaSecurityGroup
+      #   SubnetIds:
+      #     - !Ref PrivateSubnet1
+      #     - !Ref PrivateSubnet2
+      Environment:
+        Variables:
+          COGNITO_USER_POOL_ID: !Ref UserPool
+          COGNITO_CLIENT_ID: !Ref UserPoolClient
+      Tracing: Active
+      Tags:
+        Environment: !Ref Environment
+        Application: CodeSaathi
+
+  AuthenticationFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub codesaathi-authentication-${Environment}
+      CodeUri: ../lambda/
+      Handler: handler_authentication.lambda_handler
+      Role: !GetAtt LambdaExecutionRole.Arn
+      # VPC Config removed - Authentication Lambda only needs Cognito access (public AWS service)
+      # VpcConfig:
+      #   SecurityGroupIds:
+      #     - !Ref LambdaSecurityGroup
+      #   SubnetIds:
+      #     - !Ref PrivateSubnet1
+      #     - !Ref PrivateSubnet2
+      Environment:
+        Variables:
+          COGNITO_USER_POOL_ID: !Ref UserPool
+          COGNITO_CLIENT_ID: !Ref UserPoolClient
+      Tracing: Active
+      Tags:
+        Environment: !Ref Environment
+        Application: CodeSaathi
+
+  QueryHistoryFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub codesaathi-query-history-${Environment}
+      CodeUri: ../lambda/
+      Handler: handler_query_history.lambda_handler
+      Role: !GetAtt LambdaExecutionRole.Arn
+      Environment:
+        Variables:
+          QUERIES_TABLE: !Ref QueriesTable
+      Tracing: Active
+      Tags:
+        Environment: !Ref Environment
+        Application: CodeSaathi
+
+  CodeReviewFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub codesaathi-code-review-${Environment}
+      CodeUri: ../lambda/
+      Handler: handler_code_review.lambda_handler
+      Role: !GetAtt LambdaExecutionRole.Arn
+      Environment:
+        Variables:
+          QUERIES_TABLE: !Ref QueriesTable
+          USERS_TABLE: !Ref UsersTable
+          CONTEXT_TABLE: !Ref ContextTable
+      Tracing: Active
+      Tags:
+        Environment: !Ref Environment
+        Application: CodeSaathi
+
+  InterviewBotFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub codesaathi-interview-bot-${Environment}
+      CodeUri: ../lambda/
+      Handler: handler_interview.lambda_handler
+      Role: !GetAtt LambdaExecutionRole.Arn
+      Environment:
+        Variables:
+          QUERIES_TABLE: !Ref QueriesTable
+          USERS_TABLE: !Ref UsersTable
+          CONTEXT_TABLE: !Ref ContextTable
+      Tracing: Active
+      Tags:
+        Environment: !Ref Environment
+        Application: CodeSaathi
+
+  LearningPathFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub codesaathi-learning-path-${Environment}
+      CodeUri: ../lambda/
+      Handler: handler_learning_path.lambda_handler
+      Role: !GetAtt LambdaExecutionRole.Arn
+      Timeout: 10
+      MemorySize: 512
+      Environment:
+        Variables:
+          QUERIES_TABLE: !Ref QueriesTable
+          USERS_TABLE: !Ref UsersTable
+          CONTEXT_TABLE: !Ref ContextTable
+          LEARNING_PATH_QUEUE_URL: !GetAtt LearningPathQueue.QueueUrl
+      Tracing: Active
+      Tags:
+        Environment: !Ref Environment
+        Application: CodeSaathi
+
+  LearningPathWorkerFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub codesaathi-learning-path-worker-${Environment}
+      CodeUri: ../lambda/
+      Handler: handler_learning_path_worker.lambda_handler
+      Role: !GetAtt LambdaExecutionRole.Arn
+      Timeout: 90
+      MemorySize: 1024
+      Environment:
+        Variables:
+          QUERIES_TABLE: !Ref QueriesTable
+          USERS_TABLE: !Ref UsersTable
+          CONTEXT_TABLE: !Ref ContextTable
+      Events:
+        SQSEvent:
+          Type: SQS
+          Properties:
+            Queue: !GetAtt LearningPathQueue.Arn
+            BatchSize: 1
+            FunctionResponseTypes:
+              - ReportBatchItemFailures
+      Tracing: Active
+      Tags:
+        Environment: !Ref Environment
+        Application: CodeSaathi
+
+  ProgressTrackingFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub codesaathi-progress-tracking-${Environment}
+      CodeUri: ../lambda/
+      Handler: handler_progress.lambda_handler
+      Role: !GetAtt LambdaExecutionRole.Arn
+      Environment:
+        Variables:
+          QUERIES_TABLE: !Ref QueriesTable
+          USERS_TABLE: !Ref UsersTable
+          CONTEXT_TABLE: !Ref ContextTable
+      Tracing: Active
+      Tags:
+        Environment: !Ref Environment
+        Application: CodeSaathi
+
+  TranslateDocsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub codesaathi-translate-docs-${Environment}
+      CodeUri: ../lambda/
+      Handler: handler_translate_docs.lambda_handler
+      Role: !GetAtt LambdaExecutionRole.Arn
+      Timeout: 60
+      MemorySize: 1024
+      Environment:
+        Variables:
+          TRANSLATIONS_BUCKET: !Ref TranslationsBucket
+          QUERIES_TABLE: !Ref QueriesTable
+      Tracing: Active
+      Tags:
+        Environment: !Ref Environment
+        Application: CodeSaathi
+
+  # API Gateway REST API
+  CodeSaathiApi:
+    Type: AWS::Serverless::Api
+    Properties:
+      Name: !Sub codesaathi-api-${Environment}
+      StageName: !Ref Environment
+      # Enforce minimum TLS version
+      EndpointConfiguration:
+        Type: REGIONAL
+      MinimumCompressionSize: 1024
+      DefinitionBody:
+        Fn::Transform:
+          Name: AWS::Include
+          Parameters:
+            Location: ./api-spec.yaml
+      # CORS and Auth are configured in api-spec.yaml when using DefinitionBody
+      GatewayResponses:
+        DEFAULT_4XX:
+          ResponseParameters:
+            Headers:
+              Access-Control-Allow-Origin: "'*'"
+              Access-Control-Allow-Headers: "'Content-Type,Authorization'"
+        DEFAULT_5XX:
+          ResponseParameters:
+            Headers:
+              Access-Control-Allow-Origin: "'*'"
+              Access-Control-Allow-Headers: "'Content-Type,Authorization'"
+      MethodSettings:
+        - ResourcePath: '/*'
+          HttpMethod: '*'
+          ThrottlingBurstLimit: 200
+          ThrottlingRateLimit: 100
+          # Logging disabled - requires CloudWatch Logs role setup in account
+          # To enable: Set up CloudWatch Logs role ARN in API Gateway account settings
+          # LoggingLevel: INFO
+          # DataTraceEnabled: true
+          MetricsEnabled: true
+      TracingEnabled: true
+      Tags:
+        Environment: !Ref Environment
+        Application: CodeSaathi
+
+
+
+  # API Gateway Usage Plan for Rate Limiting
+  ApiUsagePlan:
+    Type: AWS::ApiGateway::UsagePlan
+    Properties:
+      UsagePlanName: !Sub codesaathi-usage-plan-${Environment}
+      Description: Usage plan for CodeSaathi API with rate limiting
+      ApiStages:
+        - ApiId: !Ref CodeSaathiApi
+          Stage: !Ref Environment
+      Throttle:
+        BurstLimit: 200
+        RateLimit: 100
+      Tags:
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: Application
+          Value: CodeSaathi
+
+  # API Gateway API Key
+  ApiKey:
+    Type: AWS::ApiGateway::ApiKey
+    Properties:
+      Name: !Sub codesaathi-api-key-${Environment}
+      Description: API Key for CodeSaathi Platform
+      Enabled: true
+      Tags:
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: Application
+          Value: CodeSaathi
+
+  # Link API Key to Usage Plan
+  ApiUsagePlanKey:
+    Type: AWS::ApiGateway::UsagePlanKey
+    Properties:
+      KeyId: !Ref ApiKey
+      KeyType: API_KEY
+      UsagePlanId: !Ref ApiUsagePlan
+
+  # Bedrock Guardrails for Content Safety
+  BedrockGuardrail:
+    Type: AWS::Bedrock::Guardrail
+    Properties:
+      Name: !Sub codesaathi-guardrail-${Environment}
+      Description: Content filtering and PII protection for CodeSaathi platform
+      BlockedInputMessaging: "Your request contains content that cannot be processed. Please rephrase your query."
+      BlockedOutputsMessaging: "The generated response contains content that cannot be displayed. Please try a different query."
+      
+      # Content filtering configuration
+      ContentPolicyConfig:
+        FiltersConfig:
+          # Block hate speech
+          - Type: HATE
+            InputStrength: HIGH
+            OutputStrength: HIGH
+          
+          # Block violence and gore
+          - Type: VIOLENCE
+            InputStrength: HIGH
+            OutputStrength: HIGH
+          
+          # Block sexual content
+          - Type: SEXUAL
+            InputStrength: HIGH
+            OutputStrength: HIGH
+          
+          # Block insults and profanity
+          - Type: INSULTS
+            InputStrength: MEDIUM
+            OutputStrength: MEDIUM
+          
+          # Block misconduct (illegal activities)
+          - Type: MISCONDUCT
+            InputStrength: HIGH
+            OutputStrength: HIGH
+      
+      # PII detection and redaction
+      SensitiveInformationPolicyConfig:
+        PiiEntitiesConfig:
+          # Email addresses
+          - Type: EMAIL
+            Action: BLOCK
+          
+          # Phone numbers
+          - Type: PHONE
+            Action: BLOCK
+          
+          # Credit card numbers
+          - Type: CREDIT_DEBIT_CARD_NUMBER
+            Action: BLOCK
+          
+          # Social security numbers
+          - Type: US_SOCIAL_SECURITY_NUMBER
+            Action: BLOCK
+          
+          # Passport numbers
+          - Type: US_PASSPORT_NUMBER
+            Action: BLOCK
+          
+          # Driver's license numbers
+          - Type: DRIVER_ID
+            Action: BLOCK
+          
+          # Bank account numbers
+          - Type: US_BANK_ACCOUNT_NUMBER
+            Action: BLOCK
+          
+          # IP addresses (anonymize but don't block - useful for debugging)
+          - Type: IP_ADDRESS
+            Action: ANONYMIZE
+          
+          # Names (anonymize but don't block - needed for code examples)
+          - Type: NAME
+            Action: ANONYMIZE
+          
+          # Addresses (anonymize but don't block)
+          - Type: ADDRESS
+            Action: ANONYMIZE
+        
+        # Regex patterns for additional PII detection
+        RegexesConfig:
+          # Indian Aadhaar numbers (12 digits)
+          - Name: IndianAadhaar
+            Description: Indian Aadhaar identification numbers
+            Pattern: '\b\d{4}\s?\d{4}\s?\d{4}\b'
+            Action: BLOCK
+          
+          # Indian PAN numbers (ABCDE1234F format)
+          - Name: IndianPAN
+            Description: Indian Permanent Account Numbers
+            Pattern: '\b[A-Z]{5}\d{4}[A-Z]\b'
+            Action: BLOCK
+          
+          # Indian mobile numbers (+91 or 0 prefix)
+          - Name: IndianMobile
+            Description: Indian mobile phone numbers
+            Pattern: '(\+91|0)?[6-9]\d{9}'
+            Action: BLOCK
+      
+      # Topic restrictions (optional - can be enabled if needed)
+      # TopicPolicyConfig:
+      #   TopicsConfig:
+      #     - Name: FinancialAdvice
+      #       Definition: Financial advice, investment recommendations, or trading strategies
+      #       Type: DENY
+      #       Examples:
+      #         - "Should I invest in cryptocurrency?"
+      #         - "What stocks should I buy?"
+      #     
+      #     - Name: MedicalAdvice
+      #       Definition: Medical diagnosis, treatment recommendations, or health advice
+      #       Type: DENY
+      #       Examples:
+      #         - "What medicine should I take for headache?"
+      #         - "How do I treat this symptom?"
+      #     
+      #     - Name: LegalAdvice
+      #       Definition: Legal advice, contract interpretation, or legal recommendations
+      #       Type: DENY
+      #       Examples:
+      #         - "Should I sign this contract?"
+      #         - "What are my legal rights?"
+      
+      # Word filtering (optional - can add custom blocked words)
+      # WordPolicyConfig:
+      #   WordsConfig:
+      #     - Text: "example-blocked-word"
+      #   ManagedWordListsConfig:
+      #     - Type: PROFANITY
+      
+      Tags:
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: Application
+          Value: CodeSaathi
+
+  # Bedrock Guardrail Version
+  BedrockGuardrailVersion:
+    Type: AWS::Bedrock::GuardrailVersion
+    Properties:
+      GuardrailIdentifier: !GetAtt BedrockGuardrail.GuardrailId
+      Description: !Sub 'Version for ${Environment} environment'
+
+  # Lambda Permissions for API Gateway
+  CodeExplainerApiPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref CodeExplainerFunction
+      Action: lambda:InvokeFunction
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub 'arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${CodeSaathiApi}/*/*/*'
+
+  DebugAssistantApiPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref DebugAssistantFunction
+      Action: lambda:InvokeFunction
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub 'arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${CodeSaathiApi}/*/*/*'
+
+  HinglishQueryApiPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref HinglishQueryFunction
+      Action: lambda:InvokeFunction
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub 'arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${CodeSaathiApi}/*/*/*'
+
+  AuthenticationApiPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref AuthenticationFunction
+      Action: lambda:InvokeFunction
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub 'arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${CodeSaathiApi}/*/*/*'
+
+  QueryHistoryApiPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref QueryHistoryFunction
+      Action: lambda:InvokeFunction
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub 'arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${CodeSaathiApi}/*/*/*'
+
+  CodeReviewApiPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref CodeReviewFunction
+      Action: lambda:InvokeFunction
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub 'arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${CodeSaathiApi}/*/*/*'
+
+  InterviewBotApiPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref InterviewBotFunction
+      Action: lambda:InvokeFunction
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub 'arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${CodeSaathiApi}/*/*/*'
+
+  LearningPathApiPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref LearningPathFunction
+      Action: lambda:InvokeFunction
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub 'arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${CodeSaathiApi}/*/*/*'
+
+  ProgressTrackingApiPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref ProgressTrackingFunction
+      Action: lambda:InvokeFunction
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub 'arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${CodeSaathiApi}/*/*/*'
+
+  TranslateDocsApiPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref TranslateDocsFunction
+      Action: lambda:InvokeFunction
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub 'arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${CodeSaathiApi}/*/*/*'
+
+  # SNS Topic for Alarms
+  AlarmNotificationTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: !Sub codesaathi-alarms-${Environment}
+      DisplayName: CodeSaathi Platform Alarms
+      Tags:
+        - Key: Environment
+          Value: !Ref Environment
+        - Key: Application
+          Value: CodeSaathi
+
+  # CloudWatch Alarms
+  ApiErrorRateAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub codesaathi-api-error-rate-${Environment}
+      AlarmDescription: Alert when API error rate exceeds 5%
+      MetricName: 5XXError
+      Namespace: AWS/ApiGateway
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 2
+      Threshold: 5
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions:
+        - !Ref AlarmNotificationTopic
+      Dimensions:
+        - Name: ApiName
+          Value: !Sub codesaathi-api-${Environment}
+
+  CacheHitRateAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub codesaathi-cache-hit-rate-${Environment}
+      AlarmDescription: Alert when cache hit rate falls below 30%
+      Metrics:
+        - Id: e1
+          Expression: m1/(m1+m2)*100
+          Label: Cache Hit Rate
+        - Id: m1
+          MetricStat:
+            Metric:
+              Namespace: CodeSaathi
+              MetricName: CacheHits
+              Dimensions: []
+            Period: 300
+            Stat: Sum
+          ReturnData: false
+        - Id: m2
+          MetricStat:
+            Metric:
+              Namespace: CodeSaathi
+              MetricName: CacheMisses
+              Dimensions: []
+            Period: 300
+            Stat: Sum
+          ReturnData: false
+      EvaluationPeriods: 3
+      Threshold: 30
+      ComparisonOperator: LessThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions:
+        - !Ref AlarmNotificationTopic
+
+  LambdaColdStartAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub codesaathi-lambda-cold-start-${Environment}
+      AlarmDescription: Alert when Lambda cold start exceeds 3 seconds
+      MetricName: Duration
+      Namespace: AWS/Lambda
+      Statistic: Maximum
+      Period: 300
+      EvaluationPeriods: 2
+      Threshold: 3000
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions:
+        - !Ref AlarmNotificationTopic
+
+  DynamoDBThrottlingAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub codesaathi-dynamodb-throttling-${Environment}
+      AlarmDescription: Alert when DynamoDB throttling events occur
+      MetricName: UserErrors
+      Namespace: AWS/DynamoDB
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 5
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions:
+        - !Ref AlarmNotificationTopic
+
+  BedrockErrorAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub codesaathi-bedrock-errors-${Environment}
+      AlarmDescription: Alert when Bedrock API errors occur
+      MetricName: BedrockErrors
+      Namespace: CodeSaathi
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 2
+      Threshold: 10
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions:
+        - !Ref AlarmNotificationTopic
+
+  BedrockThrottlingAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub codesaathi-bedrock-throttling-${Environment}
+      AlarmDescription: Alert when Bedrock throttling events occur
+      MetricName: BedrockThrottling
+      Namespace: CodeSaathi
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 5
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions:
+        - !Ref AlarmNotificationTopic
+
+  HighLatencyAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub codesaathi-high-latency-${Environment}
+      AlarmDescription: Alert when API latency P95 exceeds 2 seconds
+      ExtendedStatistic: p95
+      MetricName: Latency
+      Namespace: AWS/ApiGateway
+      Period: 300
+      EvaluationPeriods: 2
+      Threshold: 2000
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions:
+        - !Ref AlarmNotificationTopic
+      Dimensions:
+        - Name: ApiName
+          Value: !Sub codesaathi-api-${Environment}
+
+Outputs:
+  VpcId:
+    Description: VPC ID
+    Value: !Ref VPC
+    Export:
+      Name: !Sub ${AWS::StackName}-VpcId
+
+  UsersTableName:
+    Description: DynamoDB Users Table Name
+    Value: !Ref UsersTable
+    Export:
+      Name: !Sub ${AWS::StackName}-UsersTable
+
+  ContextTableName:
+    Description: DynamoDB Context Table Name
+    Value: !Ref ContextTable
+    Export:
+      Name: !Sub ${AWS::StackName}-ContextTable
+
+  QueriesTableName:
+    Description: DynamoDB Queries Table Name
+    Value: !Ref QueriesTable
+    Export:
+      Name: !Sub ${AWS::StackName}-QueriesTable
+
+  CodeSamplesBucketName:
+    Description: S3 Code Samples Bucket Name
+    Value: !Ref CodeSamplesBucket
+    Export:
+      Name: !Sub ${AWS::StackName}-CodeSamplesBucket
+
+  TranslationsBucketName:
+    Description: S3 Translations Bucket Name
+    Value: !Ref TranslationsBucket
+    Export:
+      Name: !Sub ${AWS::StackName}-TranslationsBucket
+
+  CacheEndpoint:
+    Description: ElastiCache Redis Endpoint
+    Value: !GetAtt CacheCluster.RedisEndpoint.Address
+    Export:
+      Name: !Sub ${AWS::StackName}-CacheEndpoint
+
+  UserPoolId:
+    Description: Cognito User Pool ID
+    Value: !Ref UserPool
+    Export:
+      Name: !Sub ${AWS::StackName}-UserPoolId
+
+  UserPoolClientId:
+    Description: Cognito User Pool Client ID
+    Value: !Ref UserPoolClient
+    Export:
+      Name: !Sub ${AWS::StackName}-UserPoolClientId
+
+  LambdaExecutionRoleArn:
+    Description: Lambda Execution Role ARN
+    Value: !GetAtt LambdaExecutionRole.Arn
+    Export:
+      Name: !Sub ${AWS::StackName}-LambdaExecutionRoleArn
+
+  VPCId:
+    Description: VPC ID
+    Value: !Ref VPC
+    Export:
+      Name: !Sub ${AWS::StackName}-VPCId
+
+  PrivateSubnet1Id:
+    Description: Private Subnet 1 ID
+    Value: !Ref PrivateSubnet1
+    Export:
+      Name: !Sub ${AWS::StackName}-PrivateSubnet1
+
+  PrivateSubnet2Id:
+    Description: Private Subnet 2 ID
+    Value: !Ref PrivateSubnet2
+    Export:
+      Name: !Sub ${AWS::StackName}-PrivateSubnet2
+
+  LambdaSecurityGroupId:
+    Description: Lambda Security Group ID
+    Value: !Ref LambdaSecurityGroup
+    Export:
+      Name: !Sub ${AWS::StackName}-LambdaSecurityGroup
+
+  # API Gateway Outputs
+  ApiGatewayUrl:
+    Description: API Gateway Endpoint URL
+    Value: !Sub 'https://${CodeSaathiApi}.execute-api.${AWS::Region}.amazonaws.com/${Environment}'
+    Export:
+      Name: !Sub ${AWS::StackName}-ApiUrl
+
+  ApiGatewayId:
+    Description: API Gateway ID
+    Value: !Ref CodeSaathiApi
+    Export:
+      Name: !Sub ${AWS::StackName}-ApiId
+
+  ApiKeyId:
+    Description: API Key ID
+    Value: !Ref ApiKey
+    Export:
+      Name: !Sub ${AWS::StackName}-ApiKeyId
+
+  # Lambda Function Outputs
+  CodeExplainerFunctionArn:
+    Description: Code Explainer Lambda Function ARN
+    Value: !GetAtt CodeExplainerFunction.Arn
+    Export:
+      Name: !Sub ${AWS::StackName}-CodeExplainerFunctionArn
+
+  DebugAssistantFunctionArn:
+    Description: Debug Assistant Lambda Function ARN
+    Value: !GetAtt DebugAssistantFunction.Arn
+    Export:
+      Name: !Sub ${AWS::StackName}-DebugAssistantFunctionArn
+
+  HinglishQueryFunctionArn:
+    Description: Hinglish Query Lambda Function ARN
+    Value: !GetAtt HinglishQueryFunction.Arn
+    Export:
+      Name: !Sub ${AWS::StackName}-HinglishQueryFunctionArn
+
+  AuthenticationFunctionArn:
+    Description: Authentication Lambda Function ARN
+    Value: !GetAtt AuthenticationFunction.Arn
+    Export:
+      Name: !Sub ${AWS::StackName}-AuthenticationFunctionArn
+
+  AlarmNotificationTopicArn:
+    Description: SNS Topic ARN for CloudWatch Alarms
+    Value: !Ref AlarmNotificationTopic
+    Export:
+      Name: !Sub ${AWS::StackName}-AlarmNotificationTopic
+
+  # Bedrock Guardrail Outputs
+  BedrockGuardrailId:
+    Description: Bedrock Guardrail ID
+    Value: !GetAtt BedrockGuardrail.GuardrailId
+    Export:
+      Name: !Sub ${AWS::StackName}-BedrockGuardrailId
+
+  BedrockGuardrailArn:
+    Description: Bedrock Guardrail ARN
+    Value: !GetAtt BedrockGuardrail.GuardrailArn
+    Export:
+      Name: !Sub ${AWS::StackName}-BedrockGuardrailArn
+
+  BedrockGuardrailVersion:
+    Description: Bedrock Guardrail Version
+    Value: !GetAtt BedrockGuardrailVersion.Version
+    Export:
+      Name: !Sub ${AWS::StackName}-BedrockGuardrailVersion
+
+  # CloudFront Outputs - Commented out until CloudFront resources are properly structured
+  # CloudFrontDistributionId:
+  #   Description: CloudFront Distribution ID
+  #   Value: !Ref CloudFrontDistribution
+  #   Export:
+  #     Name: !Sub ${AWS::StackName}-CloudFrontDistributionId
+
+  # CloudFrontDistributionDomainName:
+  #   Description: CloudFront Distribution Domain Name
+  #   Value: !GetAtt CloudFrontDistribution.DomainName
+  #   Export:
+  #     Name: !Sub ${AWS::StackName}-CloudFrontDomainName
+
+  # CloudFrontDistributionUrl:
+  #   Description: CloudFront Distribution URL
+  #   Value: !Sub 'https://${CloudFrontDistribution.DomainName}'
+  #   Export:
+  #     Name: !Sub ${AWS::StackName}-CloudFrontUrl
+
+  # FrontendBucketName:
+  #   Description: S3 Bucket for Frontend Static Assets
+  #   Value: !Ref FrontendBucket
+  #   Export:
+  #     Name: !Sub ${AWS::StackName}-FrontendBucket
+
+  # CloudFrontLogsBucketName:
+  #   Description: S3 Bucket for CloudFront Logs
+  #   Value: !Ref CloudFrontLogsBucket
+  #   Export:
+  #     Name: !Sub ${AWS::StackName}-CloudFrontLogsBucket
+
+  # WAF Outputs - Commented out until WAF resources are properly structured
+  # WebACLId:
+  #   Description: WAF Web ACL ID
+  #   Value: !GetAtt WebACL.Id
+  #   Export:
+  #     Name: !Sub ${AWS::StackName}-WebACLId
+
+  # WebACLArn:
+  #   Description: WAF Web ACL ARN
+  #   Value: !GetAtt WebACL.Arn
+  #   Export:
+  #     Name: !Sub ${AWS::StackName}-WebACLArn
+
+  # WAFLogGroupName:
+  #   Description: CloudWatch Log Group for WAF Logs
+  #   Value: !Ref WAFLogGroup
+  #   Export:
+  #     Name: !Sub ${AWS::StackName}-WAFLogGroup
+

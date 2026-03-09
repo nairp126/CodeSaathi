@@ -1,0 +1,64 @@
+{
+  "samples": [
+    {
+      "id": "py_001",
+      "title": "Simple Function - Hello World",
+      "language": "python",
+      "difficulty": "beginner",
+      "code": "def greet(name):\n    \"\"\"Greet a person by name\"\"\"\n    return f\"Hello, {name}!\"\n\nresult = greet(\"Priya\")\nprint(result)",
+      "topic": "functions",
+      "tags": ["functions", "strings", "f-strings"],
+      "description": "Basic function that greets a person"
+    },
+    {
+      "id": "py_002",
+      "title": "List Comprehension - Filter Even Numbers",
+      "language": "python",
+      "difficulty": "intermediate",
+      "code": "numbers = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]\neven_numbers = [n for n in numbers if n % 2 == 0]\nprint(even_numbers)",
+      "topic": "list_comprehension",
+      "tags": ["lists", "comprehension", "filtering"],
+      "description": "Filter even numbers using list comprehension"
+    },
+    {
+      "id": "py_003",
+      "title": "Dictionary Operations - Student Records",
+      "language": "python",
+      "difficulty": "beginner",
+      "code": "students = {\n    \"Rahul\": 85,\n    \"Priya\": 92,\n    \"Amit\": 78\n}\n\n# Add new student\nstudents[\"Neha\"] = 88\n\n# Get average score\naverage = sum(students.values()) / len(students)\nprint(f\"Average score: {average}\")",
+      "topic": "dictionaries",
+      "tags": ["dictionaries", "data_structures", "operations"],
+      "description": "Basic dictionary operations with student records"
+    },
+    {
+      "id": "py_004",
+      "title": "Class Definition - Bank Account",
+      "language": "python",
+      "difficulty": "intermediate",
+      "code": "class BankAccount:\n    def __init__(self, owner, balance=0):\n        self.owner = owner\n        self.balance = balance\n    \n    def deposit(self, amount):\n        self.balance += amount\n        return self.balance\n    \n    def withdraw(self, amount):\n        if amount > self.balance:\n            return \"Insufficient funds\"\n        self.balance -= amount\n        return self.balance\n\naccount = BankAccount(\"Raj\", 1000)\naccount.deposit(500)\nprint(account.balance)",
+      "topic": "classes",
+      "tags": ["oop", "classes", "methods"],
+      "description": "Simple bank account class with deposit and withdraw"
+    },
+    {
+      "id": "py_005",
+      "title": "Error Handling - File Operations",
+      "language": "python",
+      "difficulty": "intermediate",
+      "code": "def read_file(filename):\n    try:\n        with open(filename, 'r') as file:\n            content = file.read()\n            return content\n    except FileNotFoundError:\n        return \"File not found\"\n    except Exception as e:\n        return f\"Error: {str(e)}\"\n\nresult = read_file(\"data.txt\")\nprint(result)",
+      "topic": "error_handling",
+      "tags": ["exceptions", "file_io", "try_except"],
+      "description": "File reading with proper error handling"
+    },
+    {
+      "id": "py_006",
+      "title": "Recursion - Factorial",
+      "language": "python",
+      "difficulty": "intermediate",
+      "code": "def factorial(n):\n    \"\"\"Calculate factorial using recursion\"\"\"\n    if n == 0 or n == 1:\n        return 1\n    return n * factorial(n - 1)\n\nresult = factorial(5)\nprint(f\"5! = {result}\")",
+      "topic": "recursion",
+      "tags": ["recursion", "algorithms", "math"],
+      "description": "Calculate factorial using recursive approach"
+    }
+  ]
+}

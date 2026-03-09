@@ -1,0 +1,148 @@
+{
+  "queries": [
+    {
+      "id": "hq_001",
+      "query": "array me duplicate kaise remove kare python me",
+      "language_mix": "hindi-english",
+      "expected_intent": {
+        "programming_task": "remove duplicates from array",
+        "programming_language": "python",
+        "difficulty_level": "beginner",
+        "concepts": ["arrays", "sets", "list_comprehension"]
+      },
+      "description": "Remove duplicates from array in Python"
+    },
+    {
+      "id": "hq_002",
+      "query": "loop ka use karke 1 se 100 tak even numbers print karo",
+      "language_mix": "hindi-english",
+      "expected_intent": {
+        "programming_task": "print even numbers from 1 to 100",
+        "programming_language": "python",
+        "difficulty_level": "beginner",
+        "concepts": ["loops", "conditionals", "modulo"]
+      },
+      "description": "Print even numbers using loop"
+    },
+    {
+      "id": "hq_003",
+      "query": "string ko reverse kaise kare JavaScript mein",
+      "language_mix": "hindi-english",
+      "expected_intent": {
+        "programming_task": "reverse a string",
+        "programming_language": "javascript",
+        "difficulty_level": "beginner",
+        "concepts": ["strings", "array_methods", "reverse"]
+      },
+      "description": "Reverse a string in JavaScript"
+    },
+    {
+      "id": "hq_004",
+      "query": "factorial calculate karne ka program likho recursion use karke",
+      "language_mix": "hindi-english",
+      "expected_intent": {
+        "programming_task": "calculate factorial using recursion",
+        "programming_language": "python",
+        "difficulty_level": "intermediate",
+        "concepts": ["recursion", "functions", "base_case"]
+      },
+      "description": "Calculate factorial using recursion"
+    },
+    {
+      "id": "hq_005",
+      "query": "API se data fetch kaise kare async await use karke",
+      "language_mix": "hindi-english",
+      "expected_intent": {
+        "programming_task": "fetch data from API",
+        "programming_language": "javascript",
+        "difficulty_level": "intermediate",
+        "concepts": ["async_await", "promises", "fetch_api", "error_handling"]
+      },
+      "description": "Fetch data from API using async/await"
+    },
+    {
+      "id": "hq_006",
+      "query": "two arrays ko merge karke sorted array banao",
+      "language_mix": "hindi-english",
+      "expected_intent": {
+        "programming_task": "merge and sort two arrays",
+        "programming_language": "python",
+        "difficulty_level": "intermediate",
+        "concepts": ["arrays", "sorting", "merging"]
+      },
+      "description": "Merge two arrays and sort"
+    },
+    {
+      "id": "hq_007",
+      "query": "class banao jo student ka data store kare name aur marks ke saath",
+      "language_mix": "hindi-english",
+      "expected_intent": {
+        "programming_task": "create student class with name and marks",
+        "programming_language": "python",
+        "difficulty_level": "intermediate",
+        "concepts": ["oop", "classes", "constructors", "attributes"]
+      },
+      "description": "Create student class with attributes"
+    },
+    {
+      "id": "hq_008",
+      "query": "file se data read karo aur error handling bhi karo",
+      "language_mix": "hindi-english",
+      "expected_intent": {
+        "programming_task": "read file with error handling",
+        "programming_language": "python",
+        "difficulty_level": "intermediate",
+        "concepts": ["file_io", "exception_handling", "try_except"]
+      },
+      "description": "Read file with proper error handling"
+    },
+    {
+      "id": "hq_009",
+      "query": "palindrome check karne ka function likho",
+      "language_mix": "hindi-english",
+      "expected_intent": {
+        "programming_task": "check if string is palindrome",
+        "programming_language": "python",
+        "difficulty_level": "beginner",
+        "concepts": ["strings", "palindrome", "comparison"]
+      },
+      "description": "Check if string is palindrome"
+    },
+    {
+      "id": "hq_010",
+      "query": "dictionary me values ko sort kaise kare",
+      "language_mix": "hindi-english",
+      "expected_intent": {
+        "programming_task": "sort dictionary by values",
+        "programming_language": "python",
+        "difficulty_level": "intermediate",
+        "concepts": ["dictionaries", "sorting", "lambda_functions"]
+      },
+      "description": "Sort dictionary by values"
+    },
+    {
+      "id": "hq_011",
+      "query": "promise chain ka example dikhao error handling ke saath",
+      "language_mix": "hindi-english",
+      "expected_intent": {
+        "programming_task": "demonstrate promise chain with error handling",
+        "programming_language": "javascript",
+        "difficulty_level": "intermediate",
+        "concepts": ["promises", "chaining", "error_handling", "catch"]
+      },
+      "description": "Promise chain with error handling"
+    },
+    {
+      "id": "hq_012",
+      "query": "binary search algorithm implement karo",
+      "language_mix": "hindi-english",
+      "expected_intent": {
+        "programming_task": "implement binary search",
+        "programming_language": "python",
+        "difficulty_level": "intermediate",
+        "concepts": ["algorithms", "binary_search", "searching", "recursion"]
+      },
+      "description": "Implement binary search algorithm"
+    }
+  ]
+}

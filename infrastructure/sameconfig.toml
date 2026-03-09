@@ -1,0 +1,14 @@
+version = 0.1
+
+[dev.deploy.parameters]
+stack_name = "codesaathi-platform-dev"
+resolve_s3 = true
+s3_prefix = "codesaathi-platform-dev"
+region = "ap-south-1"
+confirm_changeset = true
+capabilities = "CAPABILITY_NAMED_IAM"
+parameter_overrides = "Environment=\"dev\""
+image_repositories = []
+
+[dev.global.parameters]
+region = "ap-south-1"

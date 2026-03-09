@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 💬 Discussions
+    url: https://github.com/yourusername/codesaathi-platform/discussions
+    about: Ask questions and discuss ideas with the community
+  - name: 📖 Documentation
+    url: https://github.com/yourusername/codesaathi-platform/tree/main/docs
+    about: Read the complete documentation
+  - name: 🔒 Security Issue
+    url: https://github.com/yourusername/codesaathi-platform/security/advisories/new
+    about: Report a security vulnerability privately

@@ -1,0 +1,54 @@
+{
+  "samples": [
+    {
+      "id": "java_001",
+      "title": "Hello World Program",
+      "language": "java",
+      "difficulty": "beginner",
+      "code": "public class HelloWorld {\n    public static void main(String[] args) {\n        System.out.println(\"Hello, World!\");\n    }\n}",
+      "topic": "basics",
+      "tags": ["basics", "main_method", "output"],
+      "description": "Classic Hello World program in Java"
+    },
+    {
+      "id": "java_002",
+      "title": "ArrayList Operations",
+      "language": "java",
+      "difficulty": "beginner",
+      "code": "import java.util.ArrayList;\n\npublic class ArrayListDemo {\n    public static void main(String[] args) {\n        ArrayList<String> students = new ArrayList<>();\n        \n        students.add(\"Rahul\");\n        students.add(\"Priya\");\n        students.add(\"Amit\");\n        \n        for (String student : students) {\n            System.out.println(student);\n        }\n    }\n}",
+      "topic": "collections",
+      "tags": ["arraylist", "collections", "loops"],
+      "description": "Basic ArrayList operations and iteration"
+    },
+    {
+      "id": "java_003",
+      "title": "Class with Getters and Setters",
+      "language": "java",
+      "difficulty": "intermediate",
+      "code": "public class Student {\n    private String name;\n    private int age;\n    private double marks;\n    \n    public Student(String name, int age, double marks) {\n        this.name = name;\n        this.age = age;\n        this.marks = marks;\n    }\n    \n    public String getName() {\n        return name;\n    }\n    \n    public void setName(String name) {\n        this.name = name;\n    }\n    \n    public double getMarks() {\n        return marks;\n    }\n    \n    public void setMarks(double marks) {\n        this.marks = marks;\n    }\n}",
+      "topic": "oop",
+      "tags": ["oop", "encapsulation", "getters_setters"],
+      "description": "Student class demonstrating encapsulation"
+    },
+    {
+      "id": "java_004",
+      "title": "Exception Handling",
+      "language": "java",
+      "difficulty": "intermediate",
+      "code": "public class DivisionExample {\n    public static double divide(int a, int b) {\n        try {\n            return (double) a / b;\n        } catch (ArithmeticException e) {\n            System.out.println(\"Error: Division by zero\");\n            return 0;\n        }\n    }\n    \n    public static void main(String[] args) {\n        System.out.println(divide(10, 2));\n        System.out.println(divide(10, 0));\n    }\n}",
+      "topic": "exception_handling",
+      "tags": ["exceptions", "try_catch", "error_handling"],
+      "description": "Division with exception handling"
+    },
+    {
+      "id": "java_005",
+      "title": "Interface Implementation",
+      "language": "java",
+      "difficulty": "intermediate",
+      "code": "interface Shape {\n    double area();\n    double perimeter();\n}\n\nclass Circle implements Shape {\n    private double radius;\n    \n    public Circle(double radius) {\n        this.radius = radius;\n    }\n    \n    public double area() {\n        return Math.PI * radius * radius;\n    }\n    \n    public double perimeter() {\n        return 2 * Math.PI * radius;\n    }\n}\n\npublic class ShapeDemo {\n    public static void main(String[] args) {\n        Circle circle = new Circle(5);\n        System.out.println(\"Area: \" + circle.area());\n    }\n}",
+      "topic": "interfaces",
+      "tags": ["interfaces", "oop", "polymorphism"],
+      "description": "Circle class implementing Shape interface"
+    }
+  ]
+}

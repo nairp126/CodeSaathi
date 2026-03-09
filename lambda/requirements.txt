@@ -1,0 +1,8 @@
+# AWS Lambda Dependencies for CodeSaathi Platform
+
+# AWS X-Ray SDK for tracing
+aws-xray-sdk==2.12.0
+
+# Boto3 is already included in Lambda runtime, but specifying version for consistency
+# boto3==1.34.0
+# botocore==1.34.0

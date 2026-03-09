@@ -1,0 +1,41 @@
+version = 0.1
+
+[default]
+[default.global.parameters]
+region = "ap-south-1"
+
+[default.deploy]
+[default.deploy.parameters]
+stack_name = "codesaathi-platform"
+s3_prefix = "codesaathi-platform"
+confirm_changeset = true
+capabilities = "CAPABILITY_NAMED_IAM"
+parameter_overrides = "Environment=dev"
+resolve_s3 = true
+image_repositories = []
+
+[dev]
+[dev.global.parameters]
+region = "ap-south-1"
+
+[dev.deploy]
+[dev.deploy.parameters]
+stack_name = "codesaathi-platform-dev"
+parameter_overrides = "Environment=\"dev\""
+resolve_s3 = true
+s3_prefix = "codesaathi-platform-dev"
+confirm_changeset = true
+capabilities = "CAPABILITY_NAMED_IAM"
+image_repositories = []
+[staging]
+[staging.deploy]
+[staging.deploy.parameters]
+stack_name = "codesaathi-platform-staging"
+parameter_overrides = "Environment=staging"
+
+[prod]
+[prod.deploy]
+[prod.deploy.parameters]
+stack_name = "codesaathi-platform-prod"
+parameter_overrides = "Environment=prod"
+confirm_changeset = true

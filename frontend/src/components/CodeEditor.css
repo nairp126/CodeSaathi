@@ -1,0 +1,95 @@
+.code-editor-container {
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  overflow: hidden;
+  background-color: #fff;
+}
+
+.code-editor-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 16px;
+  background-color: #f5f5f5;
+  border-bottom: 1px solid #ddd;
+}
+
+.toolbar-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.toolbar-label {
+  font-size: 14px;
+  font-weight: 500;
+  color: #333;
+}
+
+.language-selector {
+  padding: 6px 12px;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  font-size: 14px;
+  background-color: white;
+  cursor: pointer;
+  transition: border-color 0.3s;
+}
+
+.language-selector:hover:not(:disabled) {
+  border-color: #667eea;
+}
+
+.language-selector:focus {
+  outline: none;
+  border-color: #667eea;
+}
+
+.language-selector:disabled {
+  background-color: #f5f5f5;
+  cursor: not-allowed;
+}
+
+.toolbar-right {
+  display: flex;
+  gap: 8px;
+}
+
+.theme-toggle-btn {
+  padding: 6px;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  background-color: white;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.3s;
+}
+
+.theme-toggle-btn:hover {
+  background-color: #f9fafb;
+  border-color: #667eea;
+}
+
+.theme-toggle-btn svg {
+  color: #666;
+}
+
+.code-editor-wrapper {
+  background-color: #1e1e1e;
+}
+
+/* Responsive adjustments */
+@media (max-width: 768px) {
+  .code-editor-toolbar {
+    flex-direction: column;
+    gap: 12px;
+    align-items: stretch;
+  }
+
+  .toolbar-left,
+  .toolbar-right {
+    justify-content: space-between;
+  }
+}

@@ -1,0 +1,67 @@
+{
+  "errors": [
+    {
+      "id": "js_err_001",
+      "error_type": "ReferenceError",
+      "error_message": "ReferenceError: x is not defined",
+      "code": "function calculate() {\n  const result = x + 10;\n  return result;\n}\n\nconsole.log(calculate());",
+      "line_number": 2,
+      "difficulty": "beginner",
+      "description": "Variable used before declaration"
+    },
+    {
+      "id": "js_err_002",
+      "error_type": "TypeError",
+      "error_message": "TypeError: Cannot read property 'name' of undefined",
+      "code": "const users = [\n  { name: 'Rahul', age: 25 },\n  { name: 'Priya', age: 22 }\n];\n\nconsole.log(users[5].name);",
+      "line_number": 6,
+      "difficulty": "beginner",
+      "description": "Accessing property of undefined object"
+    },
+    {
+      "id": "js_err_003",
+      "error_type": "TypeError",
+      "error_message": "TypeError: numbers.map is not a function",
+      "code": "const numbers = 12345;\nconst doubled = numbers.map(n => n * 2);\nconsole.log(doubled);",
+      "line_number": 2,
+      "difficulty": "intermediate",
+      "description": "Calling array method on non-array"
+    },
+    {
+      "id": "js_err_004",
+      "error_type": "SyntaxError",
+      "error_message": "SyntaxError: Unexpected token )",
+      "code": "function greet(name) {\n  console.log('Hello, ' + name);\n}\n\ngreet('Amit',);",
+      "line_number": 5,
+      "difficulty": "beginner",
+      "description": "Extra comma in function call"
+    },
+    {
+      "id": "js_err_005",
+      "error_type": "RangeError",
+      "error_message": "RangeError: Maximum call stack size exceeded",
+      "code": "function factorial(n) {\n  return n * factorial(n - 1);\n}\n\nconsole.log(factorial(5));",
+      "line_number": 2,
+      "difficulty": "intermediate",
+      "description": "Infinite recursion without base case"
+    },
+    {
+      "id": "js_err_006",
+      "error_type": "TypeError",
+      "error_message": "TypeError: Assignment to constant variable",
+      "code": "const PI = 3.14159;\nPI = 3.14;\nconsole.log(PI);",
+      "line_number": 2,
+      "difficulty": "beginner",
+      "description": "Attempting to reassign const variable"
+    },
+    {
+      "id": "js_err_007",
+      "error_type": "TypeError",
+      "error_message": "TypeError: Cannot convert undefined or null to object",
+      "code": "const user = null;\nconst keys = Object.keys(user);\nconsole.log(keys);",
+      "line_number": 2,
+      "difficulty": "intermediate",
+      "description": "Using Object.keys on null value"
+    }
+  ]
+}

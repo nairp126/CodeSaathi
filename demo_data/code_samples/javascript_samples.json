@@ -1,0 +1,64 @@
+{
+  "samples": [
+    {
+      "id": "js_001",
+      "title": "Arrow Function - Sum Calculator",
+      "language": "javascript",
+      "difficulty": "beginner",
+      "code": "const sum = (a, b) => a + b;\n\nconst result = sum(10, 20);\nconsole.log(`Sum: ${result}`);",
+      "topic": "arrow_functions",
+      "tags": ["functions", "arrow_functions", "es6"],
+      "description": "Simple arrow function for addition"
+    },
+    {
+      "id": "js_002",
+      "title": "Array Methods - Map and Filter",
+      "language": "javascript",
+      "difficulty": "intermediate",
+      "code": "const numbers = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];\n\n// Filter even numbers and double them\nconst result = numbers\n  .filter(n => n % 2 === 0)\n  .map(n => n * 2);\n\nconsole.log(result);",
+      "topic": "array_methods",
+      "tags": ["arrays", "map", "filter", "functional"],
+      "description": "Chaining array methods for data transformation"
+    },
+    {
+      "id": "js_003",
+      "title": "Async/Await - API Call",
+      "language": "javascript",
+      "difficulty": "intermediate",
+      "code": "async function fetchUserData(userId) {\n  try {\n    const response = await fetch(`https://api.example.com/users/${userId}`);\n    const data = await response.json();\n    return data;\n  } catch (error) {\n    console.error('Error fetching user:', error);\n    return null;\n  }\n}\n\nfetchUserData(123).then(user => console.log(user));",
+      "topic": "async_await",
+      "tags": ["async", "promises", "api", "error_handling"],
+      "description": "Async function for API calls with error handling"
+    },
+    {
+      "id": "js_004",
+      "title": "Object Destructuring",
+      "language": "javascript",
+      "difficulty": "beginner",
+      "code": "const student = {\n  name: 'Priya',\n  age: 20,\n  course: 'Computer Science',\n  marks: 85\n};\n\nconst { name, course, marks } = student;\nconsole.log(`${name} is studying ${course} with ${marks}% marks`);",
+      "topic": "destructuring",
+      "tags": ["destructuring", "objects", "es6"],
+      "description": "Object destructuring for cleaner code"
+    },
+    {
+      "id": "js_005",
+      "title": "Class with Constructor",
+      "language": "javascript",
+      "difficulty": "intermediate",
+      "code": "class Rectangle {\n  constructor(width, height) {\n    this.width = width;\n    this.height = height;\n  }\n\n  area() {\n    return this.width * this.height;\n  }\n\n  perimeter() {\n    return 2 * (this.width + this.height);\n  }\n}\n\nconst rect = new Rectangle(10, 5);\nconsole.log(`Area: ${rect.area()}`);\nconsole.log(`Perimeter: ${rect.perimeter()}`);",
+      "topic": "classes",
+      "tags": ["oop", "classes", "methods"],
+      "description": "Rectangle class with area and perimeter methods"
+    },
+    {
+      "id": "js_006",
+      "title": "Promise Chain",
+      "language": "javascript",
+      "difficulty": "intermediate",
+      "code": "function processData(data) {\n  return new Promise((resolve, reject) => {\n    setTimeout(() => {\n      if (data) {\n        resolve(data.toUpperCase());\n      } else {\n        reject('No data provided');\n      }\n    }, 1000);\n  });\n}\n\nprocessData('hello')\n  .then(result => console.log(result))\n  .catch(error => console.error(error));",
+      "topic": "promises",
+      "tags": ["promises", "async", "callbacks"],
+      "description": "Promise-based data processing with error handling"
+    }
+  ]
+}

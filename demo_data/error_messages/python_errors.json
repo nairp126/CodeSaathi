@@ -1,0 +1,76 @@
+{
+  "errors": [
+    {
+      "id": "py_err_001",
+      "error_type": "NameError",
+      "error_message": "NameError: name 'x' is not defined",
+      "code": "def calculate():\n    result = x + 10\n    return result\n\nprint(calculate())",
+      "line_number": 2,
+      "difficulty": "beginner",
+      "description": "Variable used before definition"
+    },
+    {
+      "id": "py_err_002",
+      "error_type": "TypeError",
+      "error_message": "TypeError: can only concatenate str (not \"int\") to str",
+      "code": "name = \"Priya\"\nage = 25\nmessage = name + age\nprint(message)",
+      "line_number": 3,
+      "difficulty": "beginner",
+      "description": "Type mismatch in string concatenation"
+    },
+    {
+      "id": "py_err_003",
+      "error_type": "IndexError",
+      "error_message": "IndexError: list index out of range",
+      "code": "numbers = [1, 2, 3, 4, 5]\nprint(numbers[10])",
+      "line_number": 2,
+      "difficulty": "beginner",
+      "description": "Accessing list index that doesn't exist"
+    },
+    {
+      "id": "py_err_004",
+      "error_type": "KeyError",
+      "error_message": "KeyError: 'email'",
+      "code": "student = {\n    'name': 'Rahul',\n    'age': 20\n}\nprint(student['email'])",
+      "line_number": 5,
+      "difficulty": "beginner",
+      "description": "Accessing dictionary key that doesn't exist"
+    },
+    {
+      "id": "py_err_005",
+      "error_type": "IndentationError",
+      "error_message": "IndentationError: expected an indented block",
+      "code": "def greet(name):\nprint(f\"Hello, {name}\")",
+      "line_number": 2,
+      "difficulty": "beginner",
+      "description": "Missing indentation in function body"
+    },
+    {
+      "id": "py_err_006",
+      "error_type": "AttributeError",
+      "error_message": "AttributeError: 'list' object has no attribute 'append_all'",
+      "code": "numbers = [1, 2, 3]\nnew_numbers = [4, 5, 6]\nnumbers.append_all(new_numbers)\nprint(numbers)",
+      "line_number": 3,
+      "difficulty": "intermediate",
+      "description": "Using non-existent method on list"
+    },
+    {
+      "id": "py_err_007",
+      "error_type": "ZeroDivisionError",
+      "error_message": "ZeroDivisionError: division by zero",
+      "code": "def calculate_average(total, count):\n    return total / count\n\nresult = calculate_average(100, 0)\nprint(result)",
+      "line_number": 2,
+      "difficulty": "beginner",
+      "description": "Division by zero error"
+    },
+    {
+      "id": "py_err_008",
+      "error_type": "ValueError",
+      "error_message": "ValueError: invalid literal for int() with base 10: 'abc'",
+      "code": "user_input = 'abc'\nnumber = int(user_input)\nprint(number)",
+      "line_number": 2,
+      "difficulty": "intermediate",
+      "description": "Converting invalid string to integer"
+    }
+  ]
+}

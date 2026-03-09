@@ -16,7 +16,7 @@ CodeSaathi is a serverless, cloud-native multilingual code learning platform bui
 
 - **AI/ML**: AWS Bedrock (Claude 3.5 Sonnet, Claude 3 Haiku, Titan Embeddings)
 - **Translation**: Amazon Translate with custom terminology
-- **Compute**: AWS Lambda (Python 3.11 runtime)
+- **Compute**: AWS Lambda (Python 3.14 runtime)
 - **API Layer**: Amazon API Gateway (REST + WebSocket)
 - **Storage**: DynamoDB (user data), S3 (code samples, translations)
 - **Caching**: Amazon ElastiCache (Redis)

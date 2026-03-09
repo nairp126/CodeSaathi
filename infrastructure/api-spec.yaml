@@ -1,0 +1,1793 @@
+openapi: 3.0.0
+info:
+  title: CodeSaathi Platform API
+  description: Multilingual Code Learning Assistant API
+  version: 1.0.0
+  contact:
+    name: CodeSaathi Team
+    email: support@codesaathi.com
+
+servers:
+  - url: https://api.codesaathi.com/dev
+    description: Development server
+  - url: https://api.codesaathi.com/prod
+    description: Production server
+
+tags:
+  - name: Code Explanation
+    description: Code explanation endpoints
+  - name: Debug Assistant
+    description: Debugging assistance endpoints
+  - name: Hinglish Query
+    description: Code-switched query endpoints
+  - name: Authentication
+    description: User authentication endpoints
+
+paths:
+  /explain:
+    options:
+      tags:
+        - Code Explanation
+      summary: CORS preflight for /explain
+      description: Handles CORS preflight requests
+      responses:
+        '200':
+          description: CORS headers
+          headers:
+            Access-Control-Allow-Origin:
+              schema:
+                type: string
+            Access-Control-Allow-Methods:
+              schema:
+                type: string
+            Access-Control-Allow-Headers:
+              schema:
+                type: string
+      x-amazon-apigateway-integration:
+        type: mock
+        requestTemplates:
+          application/json: '{"statusCode": 200}'
+        responses:
+          default:
+            statusCode: '200'
+            responseParameters:
+              method.response.header.Access-Control-Allow-Origin: "'*'"
+              method.response.header.Access-Control-Allow-Methods: "'POST,OPTIONS'"
+              method.response.header.Access-Control-Allow-Headers: "'Content-Type,Authorization'"
+            responseTemplates:
+              application/json: '{}'
+    post:
+      tags:
+        - Code Explanation
+      summary: Explain code in native language
+      description: Generates code explanation in user's preferred language
+      operationId: explainCode
+      security:
+        - CognitoAuthorizer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CodeExplanationRequest'
+            examples:
+              pythonExample:
+                summary: Python code explanation
+                value:
+                  code: "def factorial(n):\n    if n <= 1:\n        return 1\n    return n * factorial(n-1)"
+                  query: "Explain how this function works"
+                  language: "hi"
+                  user_id: "user123"
+      responses:
+        '200':
+          description: Successful explanation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CodeExplanationResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-amazon-apigateway-integration:
+        type: aws_proxy
+        httpMethod: POST
+        uri:
+          Fn::Sub: arn:aws:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${CodeExplainerFunction.Arn}/invocations
+        passthroughBehavior: when_no_match
+
+  /debug:
+    options:
+      tags:
+        - Debug Assistant
+      summary: CORS preflight for /debug
+      responses:
+        '200':
+          description: CORS headers
+          headers:
+            Access-Control-Allow-Origin:
+              schema:
+                type: string
+            Access-Control-Allow-Methods:
+              schema:
+                type: string
+            Access-Control-Allow-Headers:
+              schema:
+                type: string
+      x-amazon-apigateway-integration:
+        type: mock
+        requestTemplates:
+          application/json: '{"statusCode": 200}'
+        responses:
+          default:
+            statusCode: '200'
+            responseParameters:
+              method.response.header.Access-Control-Allow-Origin: "'*'"
+              method.response.header.Access-Control-Allow-Methods: "'POST,OPTIONS'"
+              method.response.header.Access-Control-Allow-Headers: "'Content-Type,Authorization'"
+            responseTemplates:
+              application/json: '{}'
+    post:
+      tags:
+        - Debug Assistant
+      summary: Get debugging assistance
+      description: Analyzes errors and provides debugging guidance in native language
+      operationId: debugCode
+      security:
+        - CognitoAuthorizer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DebugRequest'
+            examples:
+              typeErrorExample:
+                summary: Python TypeError debugging
+                value:
+                  error_message: "TypeError: unsupported operand type(s) for +: 'int' and 'str'"
+                  code: "x = 5\ny = '10'\nresult = x + y"
+                  language: "hi"
+                  user_id: "user123"
+      responses:
+        '200':
+          description: Successful debug analysis
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DebugResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-amazon-apigateway-integration:
+        type: aws_proxy
+        httpMethod: POST
+        uri:
+          Fn::Sub: arn:aws:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${DebugAssistantFunction.Arn}/invocations
+        passthroughBehavior: when_no_match
+
+  /query:
+    options:
+      tags:
+        - Hinglish Query
+      summary: CORS preflight for /query
+      responses:
+        '200':
+          description: CORS headers
+          headers:
+            Access-Control-Allow-Origin:
+              schema:
+                type: string
+            Access-Control-Allow-Methods:
+              schema:
+                type: string
+            Access-Control-Allow-Headers:
+              schema:
+                type: string
+      x-amazon-apigateway-integration:
+        type: mock
+        requestTemplates:
+          application/json: '{"statusCode": 200}'
+        responses:
+          default:
+            statusCode: '200'
+            responseParameters:
+              method.response.header.Access-Control-Allow-Origin: "'*'"
+              method.response.header.Access-Control-Allow-Methods: "'POST,OPTIONS'"
+              method.response.header.Access-Control-Allow-Headers: "'Content-Type,Authorization'"
+            responseTemplates:
+              application/json: '{}'
+    post:
+      tags:
+        - Hinglish Query
+      summary: Process code-switched queries
+      description: Parses Hinglish queries and generates code solutions
+      operationId: processQuery
+      security:
+        - CognitoAuthorizer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HinglishQueryRequest'
+            examples:
+              hinglishExample:
+                summary: Hinglish query example
+                value:
+                  query: "array me duplicate elements kaise remove kare python me"
+                  language: "hi"
+                  user_language: "hi"
+      responses:
+        '200':
+          description: Successful query processing
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HinglishQueryResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-amazon-apigateway-integration:
+        type: aws_proxy
+        httpMethod: POST
+        uri:
+          Fn::Sub: arn:aws:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${HinglishQueryFunction.Arn}/invocations
+        passthroughBehavior: when_no_match
+
+  /auth/signin:
+    options:
+      tags:
+        - Authentication
+      summary: CORS preflight for /auth/signin
+      responses:
+        '200':
+          description: CORS headers
+          headers:
+            Access-Control-Allow-Origin:
+              schema:
+                type: string
+            Access-Control-Allow-Methods:
+              schema:
+                type: string
+            Access-Control-Allow-Headers:
+              schema:
+                type: string
+      x-amazon-apigateway-integration:
+        type: mock
+        requestTemplates:
+          application/json: '{"statusCode": 200}'
+        responses:
+          default:
+            statusCode: '200'
+            responseParameters:
+              method.response.header.Access-Control-Allow-Origin: "'*'"
+              method.response.header.Access-Control-Allow-Methods: "'POST,OPTIONS'"
+              method.response.header.Access-Control-Allow-Headers: "'Content-Type,Authorization'"
+            responseTemplates:
+              application/json: '{}'
+    post:
+      tags:
+        - Authentication
+      summary: Sign in user
+      description: Authenticates user with email, Google, or phone
+      operationId: signIn
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SignInRequest'
+            examples:
+              emailSignIn:
+                summary: Email sign-in
+                value:
+                  auth_method: "email"
+                  credentials:
+                    email: "user@example.com"
+                    password: "SecurePass123!"
+      responses:
+        '200':
+          description: Successful authentication
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-amazon-apigateway-integration:
+        type: aws_proxy
+        httpMethod: POST
+        uri:
+          Fn::Sub: arn:aws:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${AuthenticationFunction.Arn}/invocations
+        passthroughBehavior: when_no_match
+
+  /auth/signup:
+    options:
+      tags:
+        - Authentication
+      summary: CORS preflight for /auth/signup
+      responses:
+        '200':
+          description: CORS headers
+          headers:
+            Access-Control-Allow-Origin:
+              schema:
+                type: string
+            Access-Control-Allow-Methods:
+              schema:
+                type: string
+            Access-Control-Allow-Headers:
+              schema:
+                type: string
+      x-amazon-apigateway-integration:
+        type: mock
+        requestTemplates:
+          application/json: '{"statusCode": 200}'
+        responses:
+          default:
+            statusCode: '200'
+            responseParameters:
+              method.response.header.Access-Control-Allow-Origin: "'*'"
+              method.response.header.Access-Control-Allow-Methods: "'POST,OPTIONS'"
+              method.response.header.Access-Control-Allow-Headers: "'Content-Type,Authorization'"
+            responseTemplates:
+              application/json: '{}'
+    post:
+      tags:
+        - Authentication
+      summary: Sign up new user
+      description: Creates a new user account
+      operationId: signUp
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SignUpRequest'
+            examples:
+              newUser:
+                summary: New user registration
+                value:
+                  email: "newuser@example.com"
+                  password: "SecurePass123!"
+                  name: "John Doe"
+      responses:
+        '201':
+          description: User created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-amazon-apigateway-integration:
+        type: aws_proxy
+        httpMethod: POST
+        uri:
+          Fn::Sub: arn:aws:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${AuthenticationFunction.Arn}/invocations
+        passthroughBehavior: when_no_match
+
+  /auth/verify:
+    options:
+      tags:
+        - Authentication
+      summary: CORS preflight for /auth/verify
+      responses:
+        '200':
+          description: CORS headers
+          headers:
+            Access-Control-Allow-Origin:
+              schema:
+                type: string
+            Access-Control-Allow-Methods:
+              schema:
+                type: string
+            Access-Control-Allow-Headers:
+              schema:
+                type: string
+      x-amazon-apigateway-integration:
+        type: mock
+        requestTemplates:
+          application/json: '{"statusCode": 200}'
+        responses:
+          default:
+            statusCode: '200'
+            responseParameters:
+              method.response.header.Access-Control-Allow-Origin: "'*'"
+              method.response.header.Access-Control-Allow-Methods: "'POST,OPTIONS'"
+              method.response.header.Access-Control-Allow-Headers: "'Content-Type,Authorization'"
+            responseTemplates:
+              application/json: '{}'
+    post:
+      tags:
+        - Authentication
+      summary: Verify email address
+      description: Verifies user email with confirmation code
+      operationId: verifyEmail
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VerifyEmailRequest'
+            examples:
+              verifyEmail:
+                summary: Email verification
+                value:
+                  email: "user@example.com"
+                  code: "123456"
+      responses:
+        '200':
+          description: Email verified successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VerifyEmailResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-amazon-apigateway-integration:
+        type: aws_proxy
+        httpMethod: POST
+        uri:
+          Fn::Sub: arn:aws:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${AuthenticationFunction.Arn}/invocations
+        passthroughBehavior: when_no_match
+
+  /auth/validate:
+    options:
+      tags:
+        - Authentication
+      summary: CORS preflight for /auth/validate
+      responses:
+        '200':
+          description: CORS headers
+          headers:
+            Access-Control-Allow-Origin:
+              schema:
+                type: string
+            Access-Control-Allow-Methods:
+              schema:
+                type: string
+            Access-Control-Allow-Headers:
+              schema:
+                type: string
+      x-amazon-apigateway-integration:
+        type: mock
+        requestTemplates:
+          application/json: '{"statusCode": 200}'
+        responses:
+          default:
+            statusCode: '200'
+            responseParameters:
+              method.response.header.Access-Control-Allow-Origin: "'*'"
+              method.response.header.Access-Control-Allow-Methods: "'POST,OPTIONS'"
+              method.response.header.Access-Control-Allow-Headers: "'Content-Type,Authorization'"
+            responseTemplates:
+              application/json: '{}'
+    post:
+      tags:
+        - Authentication
+      summary: Validate JWT token
+      description: Validates authentication token
+      operationId: validateToken
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TokenValidationRequest'
+      responses:
+        '200':
+          description: Token is valid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenValidationResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-amazon-apigateway-integration:
+        type: aws_proxy
+        httpMethod: POST
+        uri:
+          Fn::Sub: arn:aws:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${AuthenticationFunction.Arn}/invocations
+        passthroughBehavior: when_no_match
+
+  /auth/guest:
+    options:
+      tags:
+        - Authentication
+      summary: CORS preflight for /auth/guest
+      responses:
+        '200':
+          description: CORS headers
+          headers:
+            Access-Control-Allow-Origin:
+              schema:
+                type: string
+            Access-Control-Allow-Methods:
+              schema:
+                type: string
+            Access-Control-Allow-Headers:
+              schema:
+                type: string
+      x-amazon-apigateway-integration:
+        type: mock
+        requestTemplates:
+          application/json: '{"statusCode": 200}'
+        responses:
+          default:
+            statusCode: '200'
+            responseParameters:
+              method.response.header.Access-Control-Allow-Origin: "'*'"
+              method.response.header.Access-Control-Allow-Methods: "'POST,OPTIONS'"
+              method.response.header.Access-Control-Allow-Headers: "'Content-Type,Authorization'"
+            responseTemplates:
+              application/json: '{}'
+    post:
+      tags:
+        - Authentication
+      summary: Create guest session
+      description: Creates anonymous guest session with limited features
+      operationId: createGuestSession
+      security: []
+      responses:
+        '200':
+          description: Guest session created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GuestSessionResponse'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-amazon-apigateway-integration:
+        type: aws_proxy
+        httpMethod: POST
+        uri:
+          Fn::Sub: arn:aws:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${AuthenticationFunction.Arn}/invocations
+        passthroughBehavior: when_no_match
+
+  /auth/refresh:
+    options:
+      tags:
+        - Authentication
+      summary: CORS preflight for /auth/refresh
+      responses:
+        '200':
+          description: CORS headers
+          headers:
+            Access-Control-Allow-Origin:
+              schema:
+                type: string
+            Access-Control-Allow-Methods:
+              schema:
+                type: string
+            Access-Control-Allow-Headers:
+              schema:
+                type: string
+      x-amazon-apigateway-integration:
+        type: mock
+        requestTemplates:
+          application/json: '{"statusCode": 200}'
+        responses:
+          default:
+            statusCode: '200'
+            responseParameters:
+              method.response.header.Access-Control-Allow-Origin: "'*'"
+              method.response.header.Access-Control-Allow-Methods: "'POST,OPTIONS'"
+              method.response.header.Access-Control-Allow-Headers: "'Content-Type,Authorization'"
+            responseTemplates:
+              application/json: '{}'
+    post:
+      tags:
+        - Authentication
+      summary: Refresh access token
+      description: Refreshes access token using refresh token
+      operationId: refreshToken
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshTokenRequest'
+            examples:
+              refreshToken:
+                summary: Token refresh
+                value:
+                  refresh_token: "eyJraWQiOiJxxx..."
+      responses:
+        '200':
+          description: Token refreshed successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RefreshTokenResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-amazon-apigateway-integration:
+        type: aws_proxy
+        httpMethod: POST
+        uri:
+          Fn::Sub: arn:aws:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${AuthenticationFunction.Arn}/invocations
+        passthroughBehavior: when_no_match
+
+  /history:
+    options:
+      tags:
+        - Query History
+      summary: CORS preflight for /history
+      description: Handles CORS preflight requests
+      responses:
+        '200':
+          description: CORS headers
+          headers:
+            Access-Control-Allow-Origin:
+              schema:
+                type: string
+            Access-Control-Allow-Methods:
+              schema:
+                type: string
+            Access-Control-Allow-Headers:
+              schema:
+                type: string
+      x-amazon-apigateway-integration:
+        type: mock
+        requestTemplates:
+          application/json: '{"statusCode": 200}'
+        responses:
+          default:
+            statusCode: '200'
+            responseParameters:
+              method.response.header.Access-Control-Allow-Origin: "'*'"
+              method.response.header.Access-Control-Allow-Methods: "'GET,OPTIONS'"
+              method.response.header.Access-Control-Allow-Headers: "'Content-Type,Authorization'"
+            responseTemplates:
+              application/json: '{}'
+    get:
+      tags:
+        - Query History
+      summary: Get user query history
+      description: Retrieves query history for the authenticated user
+      operationId: getQueryHistory
+      security:
+        - CognitoAuthorizer: []
+      parameters:
+        - name: limit
+          in: query
+          description: Maximum number of queries to return
+          required: false
+          schema:
+            type: integer
+            default: 50
+            minimum: 1
+            maximum: 100
+      responses:
+        '200':
+          description: Query history retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      queries:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            query_id:
+                              type: string
+                            user_id:
+                              type: string
+                            query_type:
+                              type: string
+                              enum: [code_explanation, debug_assistant, hinglish_query]
+                            query_text:
+                              type: string
+                            code_snippet:
+                              type: string
+                            language:
+                              type: string
+                            model_used:
+                              type: string
+                            cached:
+                              type: boolean
+                            timestamp:
+                              type: string
+                              format: date-time
+                  metadata:
+                    type: object
+                    properties:
+                      count:
+                        type: integer
+                      request_id:
+                        type: string
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-amazon-apigateway-integration:
+        type: aws_proxy
+        httpMethod: POST
+        uri:
+          Fn::Sub: arn:aws:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${QueryHistoryFunction.Arn}/invocations
+        passthroughBehavior: when_no_match
+
+  /review:
+    options:
+      tags:
+        - Code Review
+      summary: CORS preflight for /review
+      responses:
+        '200':
+          description: CORS headers
+          headers:
+            Access-Control-Allow-Origin:
+              schema:
+                type: string
+            Access-Control-Allow-Methods:
+              schema:
+                type: string
+            Access-Control-Allow-Headers:
+              schema:
+                type: string
+      x-amazon-apigateway-integration:
+        type: mock
+        requestTemplates:
+          application/json: '{"statusCode": 200}'
+        responses:
+          default:
+            statusCode: '200'
+            responseParameters:
+              method.response.header.Access-Control-Allow-Origin: "'*'"
+              method.response.header.Access-Control-Allow-Methods: "'POST,OPTIONS'"
+              method.response.header.Access-Control-Allow-Headers: "'Content-Type,Authorization'"
+            responseTemplates:
+              application/json: '{}'
+    post:
+      tags:
+        - Code Review
+      summary: Review code and provide feedback
+      operationId: reviewCode
+      security:
+        - CognitoAuthorizer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - code
+                - programming_language
+                - review_language
+                - user_id
+              properties:
+                code:
+                  type: string
+                programming_language:
+                  type: string
+                review_language:
+                  type: string
+                user_id:
+                  type: string
+      responses:
+        '200':
+          description: Code review completed
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-amazon-apigateway-integration:
+        type: aws_proxy
+        httpMethod: POST
+        uri:
+          Fn::Sub: arn:aws:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${CodeReviewFunction.Arn}/invocations
+
+  /interview/start:
+    options:
+      tags:
+        - Interview
+      summary: CORS preflight for /interview/start
+      responses:
+        '200':
+          description: CORS headers
+          headers:
+            Access-Control-Allow-Origin:
+              schema:
+                type: string
+            Access-Control-Allow-Methods:
+              schema:
+                type: string
+            Access-Control-Allow-Headers:
+              schema:
+                type: string
+      x-amazon-apigateway-integration:
+        type: mock
+        requestTemplates:
+          application/json: '{"statusCode": 200}'
+        responses:
+          default:
+            statusCode: '200'
+            responseParameters:
+              method.response.header.Access-Control-Allow-Origin: "'*'"
+              method.response.header.Access-Control-Allow-Methods: "'POST,OPTIONS'"
+              method.response.header.Access-Control-Allow-Headers: "'Content-Type,Authorization'"
+            responseTemplates:
+              application/json: '{}'
+    post:
+      tags:
+        - Interview
+      summary: Start a new interview session
+      operationId: startInterview
+      security:
+        - CognitoAuthorizer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - user_id
+                - topic
+                - language
+                - difficulty
+              properties:
+                user_id:
+                  type: string
+                topic:
+                  type: string
+                language:
+                  type: string
+                difficulty:
+                  type: string
+      responses:
+        '200':
+          description: Interview started
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-amazon-apigateway-integration:
+        type: aws_proxy
+        httpMethod: POST
+        uri:
+          Fn::Sub: arn:aws:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${InterviewBotFunction.Arn}/invocations
+
+  /interview/answer:
+    options:
+      tags:
+        - Interview
+      summary: CORS preflight for /interview/answer
+      responses:
+        '200':
+          description: CORS headers
+          headers:
+            Access-Control-Allow-Origin:
+              schema:
+                type: string
+            Access-Control-Allow-Methods:
+              schema:
+                type: string
+            Access-Control-Allow-Headers:
+              schema:
+                type: string
+      x-amazon-apigateway-integration:
+        type: mock
+        requestTemplates:
+          application/json: '{"statusCode": 200}'
+        responses:
+          default:
+            statusCode: '200'
+            responseParameters:
+              method.response.header.Access-Control-Allow-Origin: "'*'"
+              method.response.header.Access-Control-Allow-Methods: "'POST,OPTIONS'"
+              method.response.header.Access-Control-Allow-Headers: "'Content-Type,Authorization'"
+            responseTemplates:
+              application/json: '{}'
+    post:
+      tags:
+        - Interview
+      summary: Submit answer to interview question
+      operationId: submitAnswer
+      security:
+        - CognitoAuthorizer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - interview_id
+                - user_id
+                - answer
+              properties:
+                interview_id:
+                  type: string
+                user_id:
+                  type: string
+                answer:
+                  type: string
+      responses:
+        '200':
+          description: Answer submitted
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-amazon-apigateway-integration:
+        type: aws_proxy
+        httpMethod: POST
+        uri:
+          Fn::Sub: arn:aws:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${InterviewBotFunction.Arn}/invocations
+
+  /interview/hint:
+    options:
+      tags:
+        - Interview
+      summary: CORS preflight for /interview/hint
+      responses:
+        '200':
+          description: CORS headers
+          headers:
+            Access-Control-Allow-Origin:
+              schema:
+                type: string
+            Access-Control-Allow-Methods:
+              schema:
+                type: string
+            Access-Control-Allow-Headers:
+              schema:
+                type: string
+      x-amazon-apigateway-integration:
+        type: mock
+        requestTemplates:
+          application/json: '{"statusCode": 200}'
+        responses:
+          default:
+            statusCode: '200'
+            responseParameters:
+              method.response.header.Access-Control-Allow-Origin: "'*'"
+              method.response.header.Access-Control-Allow-Methods: "'POST,OPTIONS'"
+              method.response.header.Access-Control-Allow-Headers: "'Content-Type,Authorization'"
+            responseTemplates:
+              application/json: '{}'
+    post:
+      tags:
+        - Interview
+      summary: Request hint for current question
+      operationId: requestHint
+      security:
+        - CognitoAuthorizer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - interview_id
+                - user_id
+              properties:
+                interview_id:
+                  type: string
+                user_id:
+                  type: string
+      responses:
+        '200':
+          description: Hint provided
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-amazon-apigateway-integration:
+        type: aws_proxy
+        httpMethod: POST
+        uri:
+          Fn::Sub: arn:aws:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${InterviewBotFunction.Arn}/invocations
+
+  /learning-path:
+    options:
+      tags:
+        - Learning Path
+      summary: CORS preflight for /learning-path
+      responses:
+        '200':
+          description: CORS headers
+          headers:
+            Access-Control-Allow-Origin:
+              schema:
+                type: string
+            Access-Control-Allow-Methods:
+              schema:
+                type: string
+            Access-Control-Allow-Headers:
+              schema:
+                type: string
+      x-amazon-apigateway-integration:
+        type: mock
+        requestTemplates:
+          application/json: '{"statusCode": 200}'
+        responses:
+          default:
+            statusCode: '200'
+            responseParameters:
+              method.response.header.Access-Control-Allow-Origin: "'*'"
+              method.response.header.Access-Control-Allow-Methods: "'GET,POST,OPTIONS'"
+              method.response.header.Access-Control-Allow-Headers: "'Content-Type,Authorization'"
+            responseTemplates:
+              application/json: '{}'
+    post:
+      tags:
+        - Learning Path
+      summary: Generate personalized learning path
+      operationId: generateLearningPath
+      security:
+        - CognitoAuthorizer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - user_id
+                - target_skill
+                - current_level
+                - language
+              properties:
+                user_id:
+                  type: string
+                target_skill:
+                  type: string
+                current_level:
+                  type: string
+                language:
+                  type: string
+                hours_per_week:
+                  type: integer
+      responses:
+        '200':
+          description: Learning path generated
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-amazon-apigateway-integration:
+        type: aws_proxy
+        httpMethod: POST
+        uri:
+          Fn::Sub: arn:aws:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${LearningPathFunction.Arn}/invocations
+
+  /learning-path/{pathId}:
+    options:
+      tags:
+        - Learning Path
+      summary: CORS preflight for /learning-path/{pathId}
+      parameters:
+        - name: pathId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: CORS headers
+          headers:
+            Access-Control-Allow-Origin:
+              schema:
+                type: string
+            Access-Control-Allow-Methods:
+              schema:
+                type: string
+            Access-Control-Allow-Headers:
+              schema:
+                type: string
+      x-amazon-apigateway-integration:
+        type: mock
+        requestTemplates:
+          application/json: '{"statusCode": 200}'
+        responses:
+          default:
+            statusCode: '200'
+            responseParameters:
+              method.response.header.Access-Control-Allow-Origin: "'*'"
+              method.response.header.Access-Control-Allow-Methods: "'GET,OPTIONS'"
+              method.response.header.Access-Control-Allow-Headers: "'Content-Type,Authorization'"
+            responseTemplates:
+              application/json: '{}'
+    get:
+      tags:
+        - Learning Path
+      summary: Get learning path by ID
+      operationId: getLearningPath
+      security:
+        - CognitoAuthorizer: []
+      parameters:
+        - name: pathId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Learning path retrieved
+        '404':
+          description: Learning path not found
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-amazon-apigateway-integration:
+        type: aws_proxy
+        httpMethod: POST
+        uri:
+          Fn::Sub: arn:aws:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${LearningPathFunction.Arn}/invocations
+
+  /progress:
+    options:
+      tags:
+        - Progress
+      summary: CORS preflight for /progress
+      responses:
+        '200':
+          description: CORS headers
+          headers:
+            Access-Control-Allow-Origin:
+              schema:
+                type: string
+            Access-Control-Allow-Methods:
+              schema:
+                type: string
+            Access-Control-Allow-Headers:
+              schema:
+                type: string
+      x-amazon-apigateway-integration:
+        type: mock
+        requestTemplates:
+          application/json: '{"statusCode": 200}'
+        responses:
+          default:
+            statusCode: '200'
+            responseParameters:
+              method.response.header.Access-Control-Allow-Origin: "'*'"
+              method.response.header.Access-Control-Allow-Methods: "'POST,OPTIONS'"
+              method.response.header.Access-Control-Allow-Headers: "'Content-Type,Authorization'"
+            responseTemplates:
+              application/json: '{}'
+    post:
+      tags:
+        - Progress
+      summary: Update module progress
+      operationId: updateProgress
+      security:
+        - CognitoAuthorizer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - user_id
+                - module_id
+                - completed
+                - assessment_score
+              properties:
+                user_id:
+                  type: string
+                module_id:
+                  type: string
+                completed:
+                  type: boolean
+                assessment_score:
+                  type: number
+      responses:
+        '200':
+          description: Progress updated
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-amazon-apigateway-integration:
+        type: aws_proxy
+        httpMethod: POST
+        uri:
+          Fn::Sub: arn:aws:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${ProgressTrackingFunction.Arn}/invocations
+
+  /progress/{userId}:
+    options:
+      tags:
+        - Progress
+      summary: CORS preflight for /progress/{userId}
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: CORS headers
+          headers:
+            Access-Control-Allow-Origin:
+              schema:
+                type: string
+            Access-Control-Allow-Methods:
+              schema:
+                type: string
+            Access-Control-Allow-Headers:
+              schema:
+                type: string
+      x-amazon-apigateway-integration:
+        type: mock
+        requestTemplates:
+          application/json: '{"statusCode": 200}'
+        responses:
+          default:
+            statusCode: '200'
+            responseParameters:
+              method.response.header.Access-Control-Allow-Origin: "'*'"
+              method.response.header.Access-Control-Allow-Methods: "'GET,OPTIONS'"
+              method.response.header.Access-Control-Allow-Headers: "'Content-Type,Authorization'"
+            responseTemplates:
+              application/json: '{}'
+    get:
+      tags:
+        - Progress
+      summary: Get user progress
+      operationId: getProgress
+      security:
+        - CognitoAuthorizer: []
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Progress retrieved
+        '404':
+          description: Progress not found
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-amazon-apigateway-integration:
+        type: aws_proxy
+        httpMethod: POST
+        uri:
+          Fn::Sub: arn:aws:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${ProgressTrackingFunction.Arn}/invocations
+
+  /translate-docs:
+    options:
+      tags:
+        - Documentation Translation
+      summary: CORS preflight for /translate-docs
+      responses:
+        '200':
+          description: CORS headers
+          headers:
+            Access-Control-Allow-Origin:
+              schema:
+                type: string
+            Access-Control-Allow-Methods:
+              schema:
+                type: string
+            Access-Control-Allow-Headers:
+              schema:
+                type: string
+      x-amazon-apigateway-integration:
+        type: mock
+        requestTemplates:
+          application/json: '{"statusCode": 200}'
+        responses:
+          default:
+            statusCode: '200'
+            responseParameters:
+              method.response.header.Access-Control-Allow-Origin: "'*'"
+              method.response.header.Access-Control-Allow-Methods: "'POST,OPTIONS'"
+              method.response.header.Access-Control-Allow-Headers: "'Content-Type,Authorization'"
+            responseTemplates:
+              application/json: '{}'
+    post:
+      tags:
+        - Documentation Translation
+      summary: Translate documentation content
+      description: Translates technical documentation while preserving code blocks (Chrome Extension)
+      operationId: translateDocs
+      security:
+        - CognitoAuthorizer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - url
+                - content_sections
+                - target_language
+              properties:
+                url:
+                  type: string
+                  description: URL of the documentation page
+                  example: "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array"
+                content_sections:
+                  type: array
+                  items:
+                    type: string
+                  maxItems: 100
+                  description: Array of text sections to translate (max 100)
+                  example: ["The Array object enables storing a collection of multiple items.", "Arrays are list-like objects."]
+                target_language:
+                  type: string
+                  enum: [hi, ta, te, bn, mr, gu, kn, ml, pa]
+                  description: Target Indian language code
+                  example: "hi"
+                user_id:
+                  type: string
+                  description: User identifier (optional, defaults to 'anonymous')
+                  example: "user123"
+      responses:
+        '200':
+          description: Translation completed successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  url:
+                    type: string
+                  target_language:
+                    type: string
+                  translated_sections:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        original_text:
+                          type: string
+                        translated_text:
+                          type: string
+                        is_code:
+                          type: boolean
+                        skipped:
+                          type: boolean
+                  total_sections:
+                    type: integer
+                  timestamp:
+                    type: string
+                    format: date-time
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      x-amazon-apigateway-integration:
+        type: aws_proxy
+        httpMethod: POST
+        uri:
+          Fn::Sub: arn:aws:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${TranslateDocsFunction.Arn}/invocations
+
+components:
+  securitySchemes:
+    CognitoAuthorizer:
+      type: apiKey
+      name: Authorization
+      in: header
+      x-amazon-apigateway-authtype: cognito_user_pools
+      x-amazon-apigateway-authorizer:
+        type: cognito_user_pools
+        providerARNs:
+          - Fn::GetAtt: [UserPool, Arn]
+
+  schemas:
+    CodeExplanationRequest:
+      type: object
+      required:
+        - code
+        - query
+        - language
+        - user_id
+      properties:
+        code:
+          type: string
+          maxLength: 10240
+          description: Source code to explain (max 10KB)
+          example: "def hello():\n    print('world')"
+        query:
+          type: string
+          maxLength: 1024
+          description: User's question about the code (max 1KB)
+          example: "What does this function do?"
+        language:
+          type: string
+          enum: [hi, ta, te, bn, mr, gu, en]
+          description: Target language for explanation
+          example: "hi"
+        user_id:
+          type: string
+          description: User identifier
+          example: "user123"
+
+    CodeExplanationResponse:
+      type: object
+      properties:
+        data:
+          type: object
+          properties:
+            explanation:
+              type: string
+              description: Code explanation in target language
+            complexity:
+              type: object
+              properties:
+                time:
+                  type: string
+                space:
+                  type: string
+            suggestions:
+              type: array
+              items:
+                type: string
+            cached:
+              type: boolean
+            model_used:
+              type: string
+        metadata:
+          type: object
+          properties:
+            latency_ms:
+              type: number
+            request_id:
+              type: string
+
+    DebugRequest:
+      type: object
+      required:
+        - error_message
+        - code
+        - language
+        - user_id
+      properties:
+        error_message:
+          type: string
+          maxLength: 2048
+          description: Error message from compiler/runtime (max 2KB)
+        code:
+          type: string
+          maxLength: 10240
+          description: Code snippet causing the error (max 10KB)
+        language:
+          type: string
+          enum: [hi, ta, te, bn, mr, gu, en]
+          description: Target language for explanation
+        user_id:
+          type: string
+          description: User identifier
+        conversation_id:
+          type: string
+          description: Optional conversation ID for multi-turn debugging
+
+    DebugResponse:
+      type: object
+      properties:
+        data:
+          type: object
+          properties:
+            problem:
+              type: string
+            meaning:
+              type: string
+            location:
+              type: string
+            solution:
+              type: string
+            prevention:
+              type: string
+            corrected_code:
+              type: string
+            conversation_id:
+              type: string
+            model_used:
+              type: string
+        metadata:
+          type: object
+          properties:
+            latency_ms:
+              type: number
+            request_id:
+              type: string
+
+    HinglishQueryRequest:
+      type: object
+      required:
+        - query
+        - language
+      properties:
+        query:
+          type: string
+          maxLength: 2048
+          description: Code-switched query (max 2KB)
+        language:
+          type: string
+          enum: [hi, ta, te, bn, mr, gu, en]
+          description: Target language for response
+        user_language:
+          type: string
+          enum: [hi, ta, te, bn, mr, gu, en]
+          description: User's primary language
+
+    HinglishQueryResponse:
+      type: object
+      properties:
+        data:
+          type: object
+          properties:
+            code:
+              type: string
+            explanation:
+              type: string
+            complexity:
+              type: object
+            tips:
+              type: array
+              items:
+                type: string
+            cached:
+              type: boolean
+            model_used:
+              type: string
+        metadata:
+          type: object
+          properties:
+            latency_ms:
+              type: number
+            request_id:
+              type: string
+
+    SignInRequest:
+      type: object
+      required:
+        - auth_method
+        - credentials
+      properties:
+        auth_method:
+          type: string
+          enum: [email, google, phone]
+          description: Authentication method
+        credentials:
+          type: object
+          description: Authentication credentials (varies by method)
+
+    SignUpRequest:
+      type: object
+      required:
+        - email
+        - password
+        - name
+      properties:
+        email:
+          type: string
+          format: email
+          description: User email address
+        password:
+          type: string
+          minLength: 8
+          description: User password (min 8 characters)
+        name:
+          type: string
+          description: User full name
+
+    VerifyEmailRequest:
+      type: object
+      required:
+        - email
+        - code
+      properties:
+        email:
+          type: string
+          format: email
+          description: User email address
+        code:
+          type: string
+          minLength: 6
+          maxLength: 6
+          description: 6-digit verification code from email
+
+    VerifyEmailResponse:
+      type: object
+      properties:
+        data:
+          type: object
+          properties:
+            user_id:
+              type: string
+            email:
+              type: string
+            name:
+              type: string
+            email_verified:
+              type: boolean
+            message:
+              type: string
+
+    TokenValidationRequest:
+      type: object
+      required:
+        - token
+      properties:
+        token:
+          type: string
+          description: JWT token to validate
+
+    AuthResponse:
+      type: object
+      properties:
+        data:
+          type: object
+          properties:
+            access_token:
+              type: string
+            refresh_token:
+              type: string
+            id_token:
+              type: string
+            expires_in:
+              type: integer
+            user:
+              type: object
+
+    TokenValidationResponse:
+      type: object
+      properties:
+        data:
+          type: object
+          properties:
+            valid:
+              type: boolean
+            user_id:
+              type: string
+            email:
+              type: string
+            claims:
+              type: object
+
+    GuestSessionResponse:
+      type: object
+      properties:
+        data:
+          type: object
+          properties:
+            session_id:
+              type: string
+            session_token:
+              type: string
+            expires_in:
+              type: integer
+            limits:
+              type: object
+
+    RefreshTokenRequest:
+      type: object
+      required:
+        - refresh_token
+      properties:
+        refresh_token:
+          type: string
+          description: Cognito refresh token
+
+    RefreshTokenResponse:
+      type: object
+      properties:
+        data:
+          type: object
+          properties:
+            access_token:
+              type: string
+            id_token:
+              type: string
+            user_id:
+              type: string
+            expires_in:
+              type: integer
+
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+            details:
+              type: array
+              items:
+                type: string
+            request_id:
+              type: string
+
+  responses:
+    ValidationError:
+      description: Input validation failed
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error:
+              code: "VALIDATION_ERROR"
+              message: "Input validation failed"
+              details:
+                - "Missing required field: code"
+
+    UnauthorizedError:
+      description: Authentication failed or token invalid
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error:
+              code: "UNAUTHORIZED"
+              message: "Invalid or expired authentication token"
+
+    InternalError:
+      description: Internal server error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            error:
+              code: "INTERNAL_ERROR"
+              message: "An unexpected error occurred"

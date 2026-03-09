@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CodeSaathi Documentation Translator</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div class="popup-container">
+    <div class="header">
+      <img src="icons/icon48.png" alt="CodeSaathi" class="logo">
+      <h1>CodeSaathi</h1>
+      <p class="subtitle">Documentation Translator</p>
+    </div>
+
+    <div class="content">
+      <div class="status-section">
+        <div class="status-indicator" id="status-indicator">
+          <span class="status-dot"></span>
+          <span id="status-text">Ready</span>
+        </div>
+      </div>
+
+      <div class="language-section">
+        <label for="language-select">Target Language:</label>
+        <select id="language-select">
+          <option value="hi">Hindi (हिंदी)</option>
+          <option value="ta">Tamil (தமிழ்)</option>
+          <option value="te">Telugu (తెలుగు)</option>
+          <option value="bn">Bengali (বাংলা)</option>
+          <option value="mr">Marathi (मराठी)</option>
+          <option value="gu">Gujarati (ગુજરાતી)</option>
+          <option value="kn">Kannada (ಕನ್ನಡ)</option>
+          <option value="ml">Malayalam (മലയാളം)</option>
+          <option value="pa">Punjabi (ਪੰਜਾਬੀ)</option>
+          <option value="or">Odia (ଓଡ଼ିଆ)</option>
+          <option value="as">Assamese (অসমীয়া)</option>
+          <option value="ur">Urdu (اردو)</option>
+        </select>
+      </div>
+
+      <div class="actions">
+        <button id="translate-btn" class="primary-btn">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+            <path d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"/>
+          </svg>
+          Translate Page
+        </button>
+        
+        <button id="toggle-btn" class="secondary-btn" style="display: none;">
+          Show Original
+        </button>
+      </div>
+
+      <div class="settings-section">
+        <label class="checkbox-label">
+          <input type="checkbox" id="auto-translate">
+          <span>Auto-translate on page load</span>
+        </label>
+        
+        <label class="checkbox-label">
+          <input type="checkbox" id="preserve-code" checked disabled>
+          <span>Preserve code blocks (always enabled)</span>
+        </label>
+      </div>
+
+      <div class="info-section">
+        <p class="info-text">
+          <strong>Supported sites:</strong> MDN, W3Schools, React Docs, Python Docs, Java Docs, Stack Overflow
+        </p>
+      </div>
+    </div>
+
+    <div class="footer">
+      <button id="settings-btn" class="link-btn">Settings</button>
+      <button id="help-btn" class="link-btn">Help</button>
+    </div>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

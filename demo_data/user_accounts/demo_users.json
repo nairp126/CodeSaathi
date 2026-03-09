@@ -1,0 +1,270 @@
+{
+  "users": [
+    {
+      "user_id": "demo_user_001",
+      "email": "priya.sharma@example.com",
+      "name": "Priya Sharma",
+      "role": "free",
+      "preferred_language": "hi",
+      "skill_level": "beginner",
+      "created_at": "2024-01-15T10:00:00Z",
+      "profile": {
+        "learning_style": "hands-on",
+        "hours_per_week": 10,
+        "notification_enabled": true,
+        "theme": "light"
+      },
+      "context": {
+        "completed_topics": [
+          "python_basics",
+          "variables",
+          "data_types",
+          "functions"
+        ],
+        "weak_areas": [
+          "loops",
+          "error_handling"
+        ],
+        "frequent_errors": [
+          {
+            "error_type": "IndentationError",
+            "count": 5,
+            "language": "python"
+          },
+          {
+            "error_type": "NameError",
+            "count": 3,
+            "language": "python"
+          }
+        ],
+        "recent_topics": [
+          "functions",
+          "string_operations",
+          "lists"
+        ],
+        "total_queries": 45
+      },
+      "learning_progress": {
+        "current_module": "Control Flow",
+        "modules_completed": 3,
+        "total_modules": 12,
+        "overall_progress": 0.25,
+        "last_assessment_score": 75.0,
+        "weak_concepts": ["nested_loops", "exception_handling"]
+      }
+    },
+    {
+      "user_id": "demo_user_002",
+      "email": "rahul.verma@example.com",
+      "name": "Rahul Verma",
+      "role": "pro",
+      "preferred_language": "hi",
+      "skill_level": "intermediate",
+      "created_at": "2023-11-20T08:30:00Z",
+      "profile": {
+        "learning_style": "visual",
+        "hours_per_week": 15,
+        "notification_enabled": true,
+        "theme": "dark"
+      },
+      "context": {
+        "completed_topics": [
+          "python_basics",
+          "oop",
+          "data_structures",
+          "algorithms",
+          "web_development",
+          "api_integration"
+        ],
+        "weak_areas": [
+          "recursion",
+          "dynamic_programming"
+        ],
+        "frequent_errors": [
+          {
+            "error_type": "RecursionError",
+            "count": 4,
+            "language": "python"
+          },
+          {
+            "error_type": "TypeError",
+            "count": 6,
+            "language": "python"
+          }
+        ],
+        "recent_topics": [
+          "async_programming",
+          "database_queries",
+          "rest_apis"
+        ],
+        "total_queries": 187
+      },
+      "learning_progress": {
+        "current_module": "Advanced Algorithms",
+        "modules_completed": 8,
+        "total_modules": 12,
+        "overall_progress": 0.67,
+        "last_assessment_score": 88.0,
+        "weak_concepts": ["graph_algorithms", "dynamic_programming"]
+      }
+    },
+    {
+      "user_id": "demo_user_003",
+      "email": "amit.patel@example.com",
+      "name": "Amit Patel",
+      "role": "free",
+      "preferred_language": "en",
+      "skill_level": "beginner",
+      "created_at": "2024-02-01T14:20:00Z",
+      "profile": {
+        "learning_style": "reading",
+        "hours_per_week": 8,
+        "notification_enabled": false,
+        "theme": "light"
+      },
+      "context": {
+        "completed_topics": [
+          "javascript_basics",
+          "html_css",
+          "dom_manipulation"
+        ],
+        "weak_areas": [
+          "async_await",
+          "promises",
+          "closures"
+        ],
+        "frequent_errors": [
+          {
+            "error_type": "ReferenceError",
+            "count": 7,
+            "language": "javascript"
+          },
+          {
+            "error_type": "TypeError",
+            "count": 5,
+            "language": "javascript"
+          }
+        ],
+        "recent_topics": [
+          "event_listeners",
+          "fetch_api",
+          "json"
+        ],
+        "total_queries": 32
+      },
+      "learning_progress": {
+        "current_module": "Asynchronous JavaScript",
+        "modules_completed": 2,
+        "total_modules": 10,
+        "overall_progress": 0.20,
+        "last_assessment_score": 68.0,
+        "weak_concepts": ["promises", "async_await", "callbacks"]
+      }
+    },
+    {
+      "user_id": "demo_user_004",
+      "email": "neha.singh@example.com",
+      "name": "Neha Singh",
+      "role": "pro",
+      "preferred_language": "hi",
+      "skill_level": "advanced",
+      "created_at": "2023-09-10T09:15:00Z",
+      "profile": {
+        "learning_style": "hands-on",
+        "hours_per_week": 20,
+        "notification_enabled": true,
+        "theme": "dark"
+      },
+      "context": {
+        "completed_topics": [
+          "python_advanced",
+          "java_fundamentals",
+          "system_design",
+          "databases",
+          "cloud_computing",
+          "microservices",
+          "docker",
+          "kubernetes"
+        ],
+        "weak_areas": [
+          "machine_learning",
+          "distributed_systems"
+        ],
+        "frequent_errors": [
+          {
+            "error_type": "ConcurrencyError",
+            "count": 3,
+            "language": "python"
+          },
+          {
+            "error_type": "NullPointerException",
+            "count": 2,
+            "language": "java"
+          }
+        ],
+        "recent_topics": [
+          "kafka",
+          "redis",
+          "elasticsearch"
+        ],
+        "total_queries": 312
+      },
+      "learning_progress": {
+        "current_module": "Machine Learning Fundamentals",
+        "modules_completed": 11,
+        "total_modules": 12,
+        "overall_progress": 0.92,
+        "last_assessment_score": 94.0,
+        "weak_concepts": ["neural_networks", "model_optimization"]
+      }
+    },
+    {
+      "user_id": "demo_user_005",
+      "email": "guest_user@example.com",
+      "name": "Guest User",
+      "role": "guest",
+      "preferred_language": "hi",
+      "skill_level": "beginner",
+      "created_at": "2024-03-01T16:45:00Z",
+      "profile": {
+        "learning_style": "hands-on",
+        "hours_per_week": 5,
+        "notification_enabled": false,
+        "theme": "light"
+      },
+      "context": {
+        "completed_topics": [],
+        "weak_areas": [],
+        "frequent_errors": [],
+        "recent_topics": [
+          "python_basics"
+        ],
+        "total_queries": 8
+      },
+      "learning_progress": {
+        "current_module": "Getting Started",
+        "modules_completed": 0,
+        "total_modules": 12,
+        "overall_progress": 0.0,
+        "last_assessment_score": null,
+        "weak_concepts": []
+      },
+      "limitations": {
+        "max_queries_per_day": 10,
+        "features_disabled": [
+          "learning_path",
+          "code_review",
+          "interview_prep"
+        ]
+      }
+    }
+  ],
+  "metadata": {
+    "total_users": 5,
+    "free_users": 2,
+    "pro_users": 2,
+    "guest_users": 1,
+    "created_at": "2024-03-01T00:00:00Z",
+    "purpose": "Demo accounts for AI for Bharat Hackathon presentation"
+  }
+}
