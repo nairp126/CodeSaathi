@@ -46,7 +46,7 @@ CodeSaathi/
 |------|---------|-------------|
 | **README.md** ⭐ | Project overview and quick links | First time viewing project |
 | **CONTRIBUTING.md** ⭐ NEW | Contributing guidelines and code of conduct | Before contributing code |
-| **LICENSE** ⭐ NEW | MIT License | Understanding usage rights |
+| **LICENSE** ⭐ NEW | MIT + NO CLAUDE | Understanding usage rights |
 | **CHANGELOG.md** ⭐ NEW | Version history and release notes | Tracking changes and versions |
 
 ### Configuration

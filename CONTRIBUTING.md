@@ -360,7 +360,7 @@ Contributors will be:
 
 ## 📜 License
 
-By contributing, you agree that your contributions will be licensed under the Apache License 2.0.
+By contributing, you agree that your contributions will be licensed under MIT + NO CLAUDE (MITNC-1.0), see LICENSE.md.
 
 ---
 

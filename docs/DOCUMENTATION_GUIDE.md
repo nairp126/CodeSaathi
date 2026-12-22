@@ -135,10 +135,10 @@ CodeSaathi/
 ---
 
 ### LICENSE ⭐ NEW
-**Purpose:** MIT License for the project  
+**Purpose:** License for the project (MIT + NO CLAUDE)  
 **When to use:** Understanding usage rights and restrictions  
 **Contains:**
-- MIT License text
+- MIT + NO CLAUDE license text
 - Copyright information
 - Usage permissions
 
