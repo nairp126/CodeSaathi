@@ -26,4 +26,4 @@ Needs an AWS account with Bedrock access, and will incur AWS charges. See `docs/
 
 ## License
 
-Apache 2.0. See `LICENSE.md`.
+[MIT + NO CLAUDE (MITNC-1.0)](LICENSE.md). It excludes Anthropic, PBC, so it is not an OSI-approved open source license.
